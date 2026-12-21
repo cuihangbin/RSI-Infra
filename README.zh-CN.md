@@ -10,6 +10,22 @@
 
 **让四个专家协同优化 SGLang 和 vLLM 推理。** 一台实例缓存了大部分输入，但排队很长。另一台几乎空闲，却要重新计算前缀。RSI-Infra 让网关、调度、引擎和算子专家提出方案，再以符合延迟要求的有效吞吐量筛选组合。
 
+## 单卡 H20 案例 · DMTP 推测解码
+
+为什么每轮接受了更多 Token，每秒输出的 Token 却更少？RSI-Infra 维护者在 [vLLM #71185](https://github.com/vllm-project/vllm/pull/71185) 中用 Qwen3.8-27B（BF16、TP1）在 GSM8K 上对比了两种推测解码方法。DMTP 和 DFlash2 每轮都起草 7 个 Token。下表给出输出吞吐量和两个基线下的相对表现。
+
+| 并发 | 仅目标模型 (tok/s) | DFlash2 (tok/s) | DMTP (tok/s) | DMTP 相对仅目标模型 | DMTP 相对 DFlash2 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 52.80 | 273.48 | 258.79 | 4.90× | −5.4% |
+| 8 | 359.34 | 1184.89 | 1150.06 | 3.20× | −2.9% |
+| 32 | 1032.59 | 1247.66 | 1184.53 | 1.15× | −5.1% |
+
+并发为 1 时，恢复 MTP 残差后，平均接受长度从 6.018 升至 6.324，略高于 DFlash2 的 6.264。原生 MTP 步骤仍以 eager 模式运行。下一步可以单独对比该步骤在 CUDA Graph 捕获前后的耗时，检验它对吞吐差距的影响。
+
+[交互查看准确率和消融实验](https://cuihangbin.github.io/RSI-Infra/dmtp.html?lang=zh) · [查看 12 行汇总数据](site/dmtp-h20.csv)
+
+数据来自 PR 中的解码方法对比。由于缺少 P99 延迟数据和独立复测报告，本案例暂不参与排名。
+
 ## 31 秒看懂一次内核实验
 
 [![从性能分析、C 内核生成到复测与本地预发布的 CPU 轨迹](site/assets/demo.gif)](https://cuihangbin.github.io/RSI-Infra/?lang=zh#demo)

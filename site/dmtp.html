@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DMTP on H20 · RSI-Infra</title>
+  <link rel="icon" href="assets/mark.svg" />
+  <meta
+    name="description"
+    content="Compare DMTP, DFlash2 and target-only decoding on one H20 across three concurrency levels in vLLM PR #71185."
+  />
+  <meta property="og:title" content="DMTP on H20 · More accepted tokens. Why lower throughput?" />
+  <meta property="og:image" content="https://cuihangbin.github.io/RSI-Infra/assets/preview.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #23231f;
+      background: #f9f8f4;
+      font:
+        17px/1.55 "Helvetica Neue",
+        Arial,
+        sans-serif;
+    }
+    main {
+      width: min(960px, 89%);
+      margin: auto;
+      padding-bottom: 50px;
+    }
+    header,
+    nav,
+    .choices,
+    footer,
+    .bar,
+    .pair {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #deddd7;
+      padding: 20px 0;
+      margin-bottom: 46px;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    header a {
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 21px;
+      letter-spacing: -0.04em;
+    }
+    i {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background: #f85017;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+    small,
+    .tag {
+      font:
+        600 13px/1.6 Menlo,
+        Consolas,
+        monospace;
+      letter-spacing: 0.06em;
+      color: #ad3107;
+    }
+    h1 {
+      font-size: clamp(38px, 5.4vw, 65px);
+      line-height: 1.09;
+      max-width: 890px;
+      text-wrap: balance;
+      letter-spacing: -0.05em;
+      margin: 16px 0 20px;
+    }
+    :lang(zh) h1 {
+      letter-spacing: -0.035em;
+      line-height: 1.23;
+    }
+    h2 {
+      font-size: 26px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    p {
+      max-width: 820px;
+      margin: 12px 0;
+      color: #52534d;
+    }
+    button {
+      background: none;
+      color: inherit;
+      font: inherit;
+      border-radius: 7px;
+      border: 1px solid #cccac1;
+      padding: 6px 15px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button[aria-pressed="true"] {
+      background: #22231e;
+      color: white;
+      border-color: #22231e;
+    }
+    button:hover {
+      border-color: #f85017;
+    }
+    .panel {
+      margin: 32px 0 26px;
+      background: white;
+      border-radius: 16px;
+      border: 1px solid #ddddd7;
+      padding: clamp(16px, 3vw, 32px);
+    }
+    .choices {
+      justify-content: space-between;
+      border-bottom: 1px solid #e4e4dc;
+      padding-bottom: 18px;
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: 145px 1fr 90px;
+      font-size: 16px;
+      margin-top: 18px;
+    }
+    .track {
+      height: 25px;
+      background: #f1f1ec;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .track div {
+      height: 100%;
+      background: #383c38;
+      border-radius: 4px;
+      transition: width 0.35s;
+    }
+    .bar:nth-child(1) .track div {
+      background: #abaea4;
+    }
+    .bar:nth-child(3) .track div {
+      background: #f85017;
+    }
+    .bar b {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .pair {
+      gap: 32px;
+      margin: 26px 0 18px;
+      border-top: 1px solid #e4e4dc;
+      padding-top: 18px;
+    }
+    .pair span {
+      display: block;
+      color: #52534d;
+      font-size: 15px;
+    }
+    .pair strong {
+      font-size: 40px;
+      letter-spacing: -0.045em;
+      line-height: 1.2;
+    }
+    .pair > div:first-child strong {
+      color: #b33509;
+    }
+    .table {
+      overflow-x: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 15px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #e4e4dc;
+      text-align: right;
+      padding: 12px 10px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+    section {
+      padding: 12px 0;
+    }
+    footer {
+      border-top: 1px solid #deddd7;
+      padding-top: 20px;
+      margin-top: 30px;
+      gap: 20px;
+      font-size: 15px;
+    }
+    @media (max-width: 620px) {
+      .bar {
+        grid-template-columns: 90px 1fr 64px;
+        font-size: 13px;
+        gap: 7px;
+      }
+      .track {
+        height: 17px;
+      }
+      .pair {
+        gap: 12px;
+      }
+      .pair strong {
+        font-size: 30px;
+      }
+      .pair span {
+        font-size: 13px;
+      }
+      header {
+        margin-bottom: 28px;
+      }
+      nav {
+        gap: 6px;
+      }
+      button {
+        padding: 5px 12px;
+      }
+      body {
+        font-size: 16px;
+      }
+      td,
+      th {
+        padding: 8px 5px;
+        font-size: 13px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .track div {
+        transition: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <a href="https://cuihangbin.github.io/RSI-Infra/"><i></i>RSI-Infra</a
+      ><button id="lang">中文</button>
+    </header>
+    <div class="tag">GPU CASE 01 &nbsp; / &nbsp; vLLM #71185</div>
+    <h1 data-zh="每轮接受更多 Token，为什么吞吐量更低？">
+      More accepted tokens. Why lower throughput?
+    </h1>
+    <p
+      data-zh="每轮同样起草 7 个 Token，DMTP 在三个并发点的平均接受长度都略高于 DFlash2，但每秒输出的 Token 都更少。切换并发，看看基线如何改变结论。"
+    >
+      With seven draft tokens, DMTP had a slightly higher mean acceptance length than DFlash2 at all
+      three concurrency levels. DFlash2 still generated more tokens per second. Switch concurrency
+      to compare both baselines.
+    </p>
+    <p>
+      <b
+        >1 × H20 96 GB &nbsp; · &nbsp; Qwen3.8-27B &nbsp; · &nbsp; BF16 &nbsp; · &nbsp; TP1 &nbsp; ·
+        &nbsp; GSM8K</b
+      >
+    </p>
+    <div class="panel">
+      <div class="choices">
+        <nav>
+          <b data-zh="并发">Concurrency</b><button>1</button><button>8</button><button>32</button>
+        </nav>
+        <span id="count"></span>
+      </div>
+      <div id="bars"></div>
+      <div class="pair" aria-live="polite">
+        <div>
+          <strong id="gain"></strong><span data-zh="DMTP 相对仅目标模型">DMTP vs. target only</span>
+        </div>
+        <div>
+          <strong id="delta"></strong><span data-zh="DMTP 相对 DFlash2">DMTP vs. DFlash2</span>
+        </div>
+      </div>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th data-zh="方法">Method</th>
+              <th>tok/s</th>
+              <th data-zh="接受长度">Mean AL</th>
+              <th>GSM8K</th>
+            </tr>
+          </thead>
+          <tbody id="details"></tbody>
+        </table>
+      </div>
+      <p id="residual"></p>
+    </div>
+    <section>
+      <h2 data-zh="首个 Token 的收益与代价">What does the first token cost?</h2>
+      <p
+        data-zh="原生 MTP 先给出 T1，DFlash2 再一次生成 T2–T7，目标模型统一验证。并发 1 时，恢复从 MTP 隐状态注入的残差，让平均接受长度从 6.018 上升至 6.324，比 DFlash2 多 0.060。"
+      >
+        Native MTP proposes T1. DFlash2 drafts T2–T7 in one pass, then the target verifies all
+        seven. At concurrency 1, restoring the MTP hidden-state residual raised pooled acceptance
+        length from 6.018 to 6.324, a net 0.060 above DFlash2.
+      </p>
+      <p
+        data-zh="CUDA Graph 已覆盖 DFlash2 块，原生 MTP 步骤仍以 eager 模式执行。下一步可以只改变该步骤的图捕获设置，测量每轮耗时，检验它能解释多少差距。"
+      >
+        CUDA graphs covered the DFlash2 block. Native MTP still ran eagerly. A controlled test that
+        changes only graph capture for that step would help isolate its contribution to round
+        latency.
+      </p>
+    </section>
+    <section>
+      <h2 data-zh="实验边界与数据来源">Measurement and provenance</h2>
+      <p
+        data-zh="主对比使用贪心解码，关闭思考、前缀缓存和异步调度，最大长度 3072，排除预热。各方法在同一并发下使用相同请求。单独的异步测试中，并发 8 时200 条输出中有 59 条与同步调度的结果不同。"
+      >
+        Greedy decoding, thinking off, max length 3072. Prefix caching and async scheduling were
+        disabled. Warmups were excluded. Methods shared the same requests within each concurrency. A
+        separate async probe found 59 of 200 outputs differed from synchronous decoding at
+        concurrency 8.
+      </p>
+      <p
+        data-zh="这是 RSI-Infra 开发过程中的一个案例，数据由项目维护者在 vLLM PR #71185 中报告。这些是解码方法的输出吞吐量，无法据此分离智能体的贡献。由于缺少 P99 延迟数据和独立复测报告，本案例暂不参与排名。"
+      >
+        This case comes from the development of RSI-Infra. The maintainer reported these
+        measurements in vLLM PR #71185. They compare decoding methods and do not isolate the
+        contribution of an agent. The study is unranked because it lacks P99 latency data and an
+        independent rerun.
+      </p>
+    </section>
+    <footer>
+      <a href="https://github.com/vllm-project/vllm/pull/71185">vLLM #71185 ↗</a
+      ><a
+        href="https://github.com/vllm-project/vllm/pull/71185#issuecomment-7578440996"
+        data-zh="完整验证记录 ↗"
+        >Validation notes ↗</a
+      ><a
+        href="https://github.com/cuihangbin/vllm/tree/b5398a98fadb5b6f92fe870ab247e219361be8e6/vllm/v1/worker/gpu/spec_decode/dmtp"
+        data-zh="代码快照 ↗"
+        >Source snapshot ↗</a
+      ><a download href="dmtp-h20.csv" data-zh="下载数据 ↓">Download CSV ↓</a>
+    </footer>
+  </main>
+  <script>
+    const data = [
+      [1, 200, "target_only", 52.8, 0.89, null],
+      [1, 200, "dflash2", 273.48, 0.88, 6.264],
+      [1, 200, "dmtp", 258.79, 0.88, 6.324],
+      [1, 200, "dmtp_zero_residual", 246.93, 0.88, 6.018],
+      [8, 400, "target_only", 359.34, 0.848, null],
+      [8, 400, "dflash2", 1184.89, 0.85, 6.282],
+      [8, 400, "dmtp", 1150.06, 0.845, 6.315],
+      [8, 400, "dmtp_zero_residual", 1097.14, 0.853, 6.015],
+      [32, 660, "target_only", 1032.59, 0.839, null],
+      [32, 660, "dflash2", 1247.66, 0.838, 6.29],
+      [32, 660, "dmtp", 1184.53, 0.838, 6.312],
+      [32, 660, "dmtp_zero_residual", 1145.77, 0.836, 6.019],
+    ];
+    const el = (id) => document.getElementById(id);
+    const strings = [...document.querySelectorAll("[data-zh]")].map((node) => [
+      node,
+      node.textContent,
+    ]);
+    let cn = new URLSearchParams(location.search).get("lang") === "zh",
+      c = 1;
+    const selected = Number(new URLSearchParams(location.search).get("c"));
+    if (data.some((row) => row[0] === selected)) c = selected;
+    const buttons = [...document.querySelectorAll("nav button")];
+    function draw() {
+      if (location.protocol !== "file:") {
+        const url = new URL(location.href);
+        if (cn) url.searchParams.set("lang", "zh");
+        else url.searchParams.delete("lang");
+        if (c !== 1) url.searchParams.set("c", c);
+        else url.searchParams.delete("c");
+        history.replaceState(null, "", url);
+      }
+      document.documentElement.lang = cn ? "zh-CN" : "en";
+      document.title = cn ? "单卡 H20 上的 DMTP 推测解码 · RSI-Infra" : "DMTP on H20 · RSI-Infra";
+      el("lang").textContent = cn ? "EN" : "中文";
+      strings.forEach(([node, text]) => (node.textContent = cn ? node.dataset.zh : text));
+      buttons.forEach((b) => b.setAttribute("aria-pressed", +b.textContent === c));
+      const rows = data.filter((r) => r[0] === c),
+        max = Math.max(...rows.map((r) => r[3]));
+      el("count").textContent =
+        rows[0][1] + (cn ? " 个请求 · 输出 Token/s" : " requests · output tok/s");
+      el("bars").replaceChildren();
+      el("details").replaceChildren();
+      rows.forEach((r, i) => {
+        const label = [
+          cn ? "仅目标模型" : "Target only",
+          "DFlash2",
+          "DMTP",
+          cn ? "DMTP 残差置零" : "DMTP · zero residual",
+        ][i];
+        if (i < 3) {
+          const item = document.createElement("div");
+          item.className = "bar";
+          item.innerHTML =
+            "<span>" +
+            label +
+            '</span><div class="track"><div style="width:' +
+            (r[3] * 100) / max +
+            '%"></div></div><b>' +
+            r[3].toFixed(2) +
+            "</b>";
+          el("bars").append(item);
+        }
+        const tr = el("details").insertRow();
+        [
+          label,
+          r[3].toFixed(2),
+          r[5] === null ? "—" : r[5].toFixed(3),
+          (100 * r[4]).toFixed(1) + "%",
+        ].forEach((t) => (tr.insertCell().textContent = t));
+      });
+      el("gain").textContent = (rows[2][3] / rows[0][3]).toFixed(2) + "×";
+      el("delta").textContent = ((rows[2][3] / rows[1][3] - 1) * 100).toFixed(1) + "%";
+      const d = (rows[2][5] - rows[1][5]).toFixed(3);
+      el("residual").textContent = cn
+        ? "平均每轮接受长度比 DFlash2 多 " + d + " 个 Token。"
+        : "DMTP gained " + d + " accepted tokens per round over DFlash2.";
+      document.querySelector("header a").href = "./" + (cn ? "?lang=zh" : "");
+    }
+    buttons.forEach(
+      (b) =>
+        (b.onclick = () => {
+          c = +b.textContent;
+          draw();
+        }),
+    );
+    el("lang").onclick = () => {
+      cn = !cn;
+      draw();
+    };
+    draw();
+  </script>
+</html>

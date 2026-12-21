@@ -677,3 +677,61 @@ footer .wordmark {
     gap: 12px;
   }
 }
+.case-link {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: clamp(20px, 3.4vw, 58px);
+  align-items: center;
+  padding: 29px 0;
+  border-bottom: 1px solid var(--line);
+}
+.case-title .kicker {
+  margin-bottom: 0;
+}
+.case-title,
+.case-stat {
+  display: grid;
+  gap: 6px;
+}
+.case-title strong {
+  font-size: clamp(21px, 1.85vw, 27px);
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  max-width: 470px;
+  text-wrap: balance;
+}
+.case-stat {
+  color: var(--muted);
+  font-size: 14px;
+}
+.case-stat strong {
+  font: 600 29px/1 var(--mono);
+  color: var(--ink);
+  letter-spacing: -0.055em;
+}
+.case-link .out {
+  color: var(--rust);
+}
+.case-link:hover .out {
+  text-decoration: underline;
+}
+@media (max-width: 950px) {
+  .case-link {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .case-title {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 580px) {
+  .case-link {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 10px;
+  }
+  .case-stat {
+    font-size: 12px;
+  }
+  .case-link .out {
+    grid-column: 1 / -1;
+  }
+}

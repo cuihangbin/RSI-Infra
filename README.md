@@ -10,6 +10,22 @@
 
 **Coordinate four specialists to optimize inference on SGLang and vLLM.** A warm replica has the right prefix but a long queue. An idle replica would need to recompute the prompt. RSI-Infra tests how routing, scheduling, memory and kernel decisions interact, then ranks configurations by requests per second that meet latency targets.
 
+## GPU case study · DMTP on one H20
+
+Why did accepting more tokens produce fewer tokens per second? In [vLLM #71185](https://github.com/vllm-project/vllm/pull/71185), the RSI-Infra maintainer compared DMTP and DFlash2 with seven draft tokens on Qwen3.8-27B (BF16, TP1, GSM8K). Both baselines matter when reading the output throughput.
+
+| Concurrency | Target only (tok/s) | DFlash2 (tok/s) | DMTP (tok/s) | DMTP vs. target only | DMTP vs. DFlash2 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 52.80 | 273.48 | 258.79 | 4.90× | −5.4% |
+| 8 | 359.34 | 1184.89 | 1150.06 | 3.20× | −2.9% |
+| 32 | 1032.59 | 1247.66 | 1184.53 | 1.15× | −5.1% |
+
+At concurrency 1, restoring the MTP residual raised mean acceptance length from 6.018 to 6.324, just above DFlash2’s 6.264. The native MTP step still ran eagerly. Timing that step with and without CUDA graph capture could help explain the throughput gap.
+
+[Explore accuracy and ablations](https://cuihangbin.github.io/RSI-Infra/dmtp.html) · [View all 12 rows (CSV)](site/dmtp-h20.csv)
+
+These PR measurements compare decoding methods. The case stays off the leaderboard pending P99 latency data and an independent rerun.
+
 ## A kernel experiment in 31 seconds
 
 [![CPU trace from profiling and C kernel generation to verification and local staging](site/assets/demo.gif)](https://cuihangbin.github.io/RSI-Infra/#demo)

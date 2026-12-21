@@ -1,0 +1,13 @@
+concurrency,requests,method,output_tokens_per_s,gsm8k_accuracy,pooled_acceptance_length
+1,200,target_only,52.80,0.890,
+1,200,dflash2,273.48,0.880,6.264
+1,200,dmtp,258.79,0.880,6.324
+1,200,dmtp_zero_residual,246.93,0.880,6.018
+8,400,target_only,359.34,0.848,
+8,400,dflash2,1184.89,0.850,6.282
+8,400,dmtp,1150.06,0.845,6.315
+8,400,dmtp_zero_residual,1097.14,0.853,6.015
+32,660,target_only,1032.59,0.839,
+32,660,dflash2,1247.66,0.838,6.290
+32,660,dmtp,1184.53,0.838,6.312
+32,660,dmtp_zero_residual,1145.77,0.836,6.019

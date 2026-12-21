@@ -249,6 +249,7 @@ function translate() {
   fixed.forEach(([el, en]) => (el.textContent = local(en, el.dataset.zh)));
   for (const el of document.querySelectorAll("[data-doc]"))
     el.href = github + "/blob/main/docs/" + el.dataset.doc + (zh ? ".zh-CN" : "") + ".md";
+  $("case-link").href = local("dmtp.html", "dmtp.html?lang=zh");
   $("rules").href = github + "/blob/main/benchmarks/README" + (zh ? ".zh-CN" : "") + ".md";
   specialist(role);
   board(track);
