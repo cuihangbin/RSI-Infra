@@ -2,9 +2,20 @@
 
 **Cross-layer experiments for SGLang and vLLM** · [简体中文](README.zh-CN.md) · [Runner guide](docs/runners.md) · [Apache 2.0](LICENSE)
 
-When a router sends more traffic to a warm replica, the saved prefill work can disappear into the queue. RSI-Infra lets four specialists propose changes and measures their combined effect on **requests per second that meet latency targets**. It produces a recommendation and a JSON record. It never deploys the winner.
+When a router sends more traffic to a warm replica, the saved prefill work can disappear into the queue. RSI-Infra lets four specialists propose changes and measures their combined effect on **requests per second that meet latency targets**. The configuration planner produces a recommendation and a JSON record. The separate source lab can publish verified artifacts to a local staging directory.
 
-## Run a first experiment
+## Source and kernel evolution · 0.2
+
+[Run the source lab](docs/evolution.md) with a C compiler, a Triton GPU environment or a model endpoint and Docker. Two strategies compete on the same source revision. Only verified improvements can seed the next campaign.
+
+```bash
+python3 -m rsi_infra evolve --out runs/native --deploy runs/stage
+python3 -m rsi_infra rollback runs/stage
+```
+
+The native example rewrites a Python RMSNorm operator, emits C, compiles it and checks new input shapes. The optional staging switch affects local files. Running inference servers remain unchanged.
+
+## Run a first configuration experiment
 
 Python 3.9+ and the standard library are enough for the CPU demo. No model, API key or GPU is needed.
 
@@ -57,7 +68,7 @@ The offline planner enumerates allowed values. With [optional model calls](docs/
 1. **Measure.** Run each candidate on the same search seeds. The budget counts configurations, excluding baseline and final verification. Singles come first. Set `max_width` to 1 for an ablation or up to 4 for joint trials.
 2. **Coordinate.** Rank untested combinations by the sum of measured individual goodput changes. A previous joint measurement takes precedence. For valid combinations, `interaction_rps` is observed gain minus the sum of individual gains. This is descriptive and sensitive to noise.
 3. **Verify.** Require zero failed requests, passing quality checks and both P99 limits on every seed. Mean goodput must improve by at least `min_gain` and strictly beat baseline. Retest only the strongest eligible candidate and the baseline on disjoint seeds. A failed retest keeps the baseline.
-4. **Reuse evidence.** Pass the report as `--history` to prioritize future trials. The fingerprint covers the spec, mode and runner file. Change `workload_id` when hardware, prompts, model or server versions change. Only search scores inform ordering. The current implementation learns trial priorities, without training model weights or rewriting engine code.
+4. **Reuse evidence.** Pass the report as `--history` to prioritize future trials. The fingerprint covers the spec, mode and runner file. Change `workload_id` when hardware, prompts, model or server versions change. Only search scores inform ordering. This configuration mode learns trial priorities. Use the source lab for source edits.
 
 ### Cache ownership
 

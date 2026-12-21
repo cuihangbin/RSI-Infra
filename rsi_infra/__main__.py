@@ -14,8 +14,15 @@ from .coordinator import run
 
 
 def main():
+    if sys.argv[1:2] in (["evolve"], ["rollback"]):
+        from . import evolve
+
+        return (evolve.main if sys.argv[1] == "evolve" else evolve.rollback)(
+            sys.argv[2:]
+        )
     parser = argparse.ArgumentParser(
-        description="Compare inference configurations on fixed traces."
+        description="Compare inference configurations on fixed traces.",
+        epilog="Other commands: rsi-infra evolve --help | rsi-infra rollback --help",
     )
     parser.add_argument("spec", type=Path)
     parser.add_argument("--out", type=Path, default=Path("runs/report.json"))
