@@ -10,7 +10,11 @@
 
 **Coordinate four specialists to optimize inference on SGLang and vLLM.** A warm replica has the right prefix but a long queue. An idle replica would need to recompute the prompt. RSI-Infra tests how routing, scheduling, memory and kernel decisions interact, then ranks configurations by requests per second that meet latency targets.
 
-## GPU case study · DMTP on one H20
+## Inference Notes
+
+[**02 · Five changes missed the latency target. Which pair worked?**](https://cuihangbin.github.io/RSI-Infra/notes.html) Replay two synthetic searches side by side. History moved the winning pair from trial 8 to trial 6. Both runs still evaluated all 14 candidates. [Share a counterexample](https://github.com/cuihangbin/RSI-Infra/issues/new?template=workload.yml).
+
+### 01 · GPU case study · DMTP on one H20
 
 Why did accepting more tokens produce fewer tokens per second? In [vLLM #71185](https://github.com/vllm-project/vllm/pull/71185), the RSI-Infra maintainer compared DMTP and DFlash2 with seven draft tokens on Qwen3.8-27B (BF16, TP1, GSM8K). Both baselines matter when reading the output throughput.
 

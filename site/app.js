@@ -251,6 +251,8 @@ function translate() {
     el.href = github + "/blob/main/docs/" + el.dataset.doc + (zh ? ".zh-CN" : "") + ".md";
   for (const el of document.querySelectorAll("[data-case]"))
     el.href = local("dmtp.html", "dmtp.html?lang=zh");
+  for (const el of document.querySelectorAll("[data-notes]"))
+    el.href = local("notes.html", "notes.html?lang=zh");
   $("rules").href = github + "/blob/main/benchmarks/README" + (zh ? ".zh-CN" : "") + ".md";
   specialist(role);
   board(track);

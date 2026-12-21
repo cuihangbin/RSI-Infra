@@ -1,0 +1,28 @@
+name: Inference workload / 推理负载
+description: Propose a reproducible experiment or counterexample / 提交可复现的实验问题或反例
+title: "[Workload] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples or anonymized aggregates only. Omit prompts, private URLs, tokens and customer data.
+        请只使用合成样例或匿名汇总数据，勿上传原始请求、内部地址、密钥或客户信息。
+  - type: textarea
+    id: question
+    attributes:
+      label: What changed and what surprised you? / 改动和意外现象
+      placeholder: "More prefix hits but worse P99 TTFT / 前缀命中率上升，P99 首 Token 延迟却变高"
+    validations:
+      required: true
+  - type: textarea
+    id: replay
+    attributes:
+      label: How can we reproduce the workload? / 如何构造负载
+      description: Engine and version, GPU or simulator, replicas, TP, arrival pattern, token lengths and prefix sharing / 引擎版本、硬件或模拟器、实例与 TP、到达模式、输入输出长度和共享前缀比例
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Baseline, change and measurements / 基线、改动和测量结果
+      description: Include latency targets, sample size and reruns if available. Mark simulated results explicitly. / 可附延迟目标、样本量和复测结果，请标明模拟数据。

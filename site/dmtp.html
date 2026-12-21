@@ -333,6 +333,9 @@
       </p>
     </section>
     <footer>
+      <a id="notes" href="notes.html" data-zh="手记 02 · 多智能体协作模拟 →"
+        >Note 02 · Multi-agent simulation →</a
+      >
       <a href="https://github.com/vllm-project/vllm/pull/71185">vLLM #71185 ↗</a
       ><a
         href="https://github.com/vllm-project/vllm/pull/71185#issuecomment-7578440996"
@@ -379,6 +382,7 @@
         else url.searchParams.delete("c");
         history.replaceState(null, "", url);
       }
+      el("notes").href = cn ? "notes.html?lang=zh" : "notes.html";
       document.documentElement.lang = cn ? "zh-CN" : "en";
       document.title = cn ? "单卡 H20 上的 DMTP 推测解码 · RSI-Infra" : "DMTP on H20 · RSI-Infra";
       el("lang").textContent = cn ? "EN" : "中文";

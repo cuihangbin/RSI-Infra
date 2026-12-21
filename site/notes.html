@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Inference Notes 02 · Hangbin / RSI-Infra</title>
+    <meta
+      name="description"
+      content="An interactive CPU replay of 14 inference configurations. How do four specialists find a pair that meets a latency target when every single change misses it?"
+    />
+    <meta property="og:image" content="https://cuihangbin.github.io/RSI-Infra/assets/preview.png" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css?v=notes" />
+    <link rel="stylesheet" href="notes.css" />
+    <script src="notes.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="wordmark" id="home" href="./"
+          ><img src="assets/mark.svg" width="30" height="30" alt="" />RSI-Infra</a
+        >
+        <div class="links">
+          <a href="https://github.com/cuihangbin">@cuihangbin</a
+          ><button id="lang" aria-label="Switch language / 切换语言">中文</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="kicker" data-zh="推理实验手记 02  /  CPU 模拟">
+        Inference Notes 02 / CPU simulation
+      </div>
+      <h1 data-zh="单独调参都不达标，哪两层一起改才行？">
+        Five changes missed the latency target. Which pair worked?
+      </h1>
+      <p
+        data-zh="我用 RSI-Infra 模拟了两个 TP4 实例。网关、调度、引擎和内核四个角色提出了五项改动。单独测试时，没有一项能把两个搜索种子的 P99 首 Token 延迟都压到 100 毫秒以内。"
+      >
+        I used RSI-Infra to simulate two TP4 replicas. Four specialists proposed five changes across
+        routing, scheduling, memory and kernels. None kept P99 time to first token below 100 ms on
+        both search seeds by itself.
+      </p>
+      <div class="lab" id="lab" hidden>
+        <div class="section-head">
+          <label for="step" data-zh="查看第几次试验">Compare trial number</label
+          ><output for="step" id="position"></output>
+        </div>
+        <input type="range" id="step" min="1" max="14" value="6" />
+        <div id="runs" aria-live="polite">
+          <div>
+            <b data-zh="首次搜索">First search</b>
+            <div class="trackline"></div>
+            <strong></strong><span></span><small></small>
+          </div>
+          <div>
+            <b data-zh="复用历史">Using history</b>
+            <div class="trackline"></div>
+            <strong></strong><span></span><small></small>
+          </div>
+        </div>
+        <div class="legend">
+          <i></i><span data-zh="最终优胜组合">Final winner</span
+          ><span data-zh="下划线标记当前试验">Underline marks current trial</span>
+        </div>
+      </div>
+      <p id="fallback">
+        <a href="coordination.json" data-zh="查看两轮试验的 JSON 数据">Read both runs in JSON</a>
+      </p>
+      <h2 data-zh="第 8 次，网关和内核一起改">Trial 8 paired routing with a kernel change</h2>
+      <p
+        data-zh="网关提高了对前缀复用的权重，内核角色选择了模拟耗时更低的注意力配置。单独改网关时，两个搜索种子中较高的 P99 首 Token 延迟是 255.1 毫秒。只改内核时是 145.5 毫秒。合在一起降到了 36.9 毫秒，在通过门槛的组合里，有效吞吐量最高。"
+      >
+        The gateway gave more weight to prefix reuse. The kernel specialist chose a lower simulated
+        attention cost. Worst P99 TTFT across the search seeds was 255.1 ms for routing alone and
+        145.5 ms for the kernel alone. Together they reached 36.9 ms and delivered the highest
+        goodput among eligible pairs.
+      </p>
+      <p
+        data-zh="每个种子回放 160 个请求。选定组合后，我用另外两个种子复测。每秒满足延迟要求的请求数从基线的 22.89 增至 90.07。这里用的是串行队列和预设耗时，两个后端名只标识模拟参数。这些数字不能用来比较真实 GPU 上的内核性能。"
+      >
+        Each seed replays 160 requests. On two held-out seeds the selected pair served 90.07
+        requests per second within the latency targets, up from 22.89 for the baseline. The
+        simulator uses serial queues and fixed costs. Backend names label cost profiles. These
+        numbers cannot establish relative GPU performance.
+      </p>
+      <h2 data-zh="第二轮究竟学到了什么？">What carried over to the second run?</h2>
+      <p
+        data-zh="第一次搜索先把各单项的收益相加，估算组合的优先级。第二次直接用上次测得的组合收益排序。拖到第 6 次，看看两轮各自先试了哪一对。两个搜索都跑完 14 项，得到同一个结果。这里展示的是历史如何改变试验顺序。是否能在新负载上节省试验，还需要另测。"
+      >
+        The first search ranked pairs by adding their individual gains. The second used the measured
+        gains of those pairs. Move the slider to trial 6 to compare the first pair each run tried.
+        Both searches ran all 14 trials and picked the same winner. History changed the order.
+        Whether it saves work on new workloads remains open.
+      </p>
+      <p
+        data-zh="我研究递归自我改进时关心的一个问题是，如何验证优化策略本身变得更好？这次模拟只更新排序。源码实验进一步让两条策略竞争，只有经验证的候选才能为后续搜索提供经验。"
+      >
+        One question I study in recursive self-improvement is how to test whether the optimization
+        strategy itself improves. This simulation only reorders trials. In the source lab, two
+        strategies compete and only verified results can seed a later search.
+      </p>
+      <h2 data-zh="在本机复现">Reproduce the two searches</h2>
+      <p
+        data-zh="在新克隆的 RSI-Infra 目录下使用 Python 3.9+。本实验使用内置规则生成候选，无需 GPU 或模型接口。"
+      >
+        Run these commands inside a fresh RSI-Infra checkout with Python 3.9+. Built-in rules
+        generate the proposals. No GPU or model endpoint is needed.
+      </p>
+      <pre><code>python3 -m rsi_infra examples/dual-tp4.json --out runs/first.json
+python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs/second.json</code></pre>
+      <div class="actions">
+        <a download href="coordination.json" data-zh="下载模拟记录 ↓">Download replay ↓</a
+        ><a
+          href="https://github.com/cuihangbin/RSI-Infra/blob/main/rsi_infra/coordinator.py"
+          data-zh="协调器源码 ↗"
+          >Coordinator ↗</a
+        ><a
+          id="source"
+          href="https://github.com/cuihangbin/RSI-Infra/blob/main/docs/evolution.md"
+          data-zh="源码实验 ↗"
+          >Source lab ↗</a
+        >
+      </div>
+      <div class="next">
+        <a
+          id="previous"
+          href="dmtp.html"
+          data-zh="← 手记 01 · 单卡 H20 实测中，为什么接受更多 Token 却更慢？"
+          >← Note 01 · Why did accepting more tokens on H20 reduce throughput?</a
+        >
+        <a
+          href="https://github.com/cuihangbin/RSI-Infra/issues/new?template=workload.yml"
+          data-zh="遇到不同的结果？分享匿名负载 ↗"
+          >Seen a different result? Share a synthetic workload ↗</a
+        >
+      </div>
+    </main>
+  </body>
+</html>

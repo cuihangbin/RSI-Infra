@@ -10,7 +10,11 @@
 
 **让四个专家协同优化 SGLang 和 vLLM 推理。** 一台实例缓存了大部分输入，但排队很长。另一台几乎空闲，却要重新计算前缀。RSI-Infra 让网关、调度、引擎和算子专家提出方案，再以符合延迟要求的有效吞吐量筛选组合。
 
-## 单卡 H20 案例 · DMTP 推测解码
+## 推理实验手记
+
+[**02 · 单独调参都不达标，哪两层一起改才行？**](https://cuihangbin.github.io/RSI-Infra/notes.html?lang=zh) 并排回放两轮 CPU 模拟。复用历史后，优胜组合从第 8 次提前到第 6 次出现。两轮都评估了全部 14 个候选。[分享你的反例](https://github.com/cuihangbin/RSI-Infra/issues/new?template=workload.yml)。
+
+### 01 · 单卡 H20 案例 · DMTP 推测解码
 
 为什么每轮接受了更多 Token，每秒输出的 Token 却更少？RSI-Infra 维护者在 [vLLM #71185](https://github.com/vllm-project/vllm/pull/71185) 中用 Qwen3.8-27B（BF16、TP1）在 GSM8K 上对比了两种推测解码方法。DMTP 和 DFlash2 每轮都起草 7 个 Token。下表给出输出吞吐量和两个基线下的相对表现。
 

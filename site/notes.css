@@ -1,0 +1,128 @@
+main.wrap {
+  max-width: 840px;
+  padding: 64px 0;
+}
+main h1 {
+  font-size: clamp(36px, 5vw, 61px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  margin: 0;
+}
+main h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin-top: 45px;
+  letter-spacing: -0.03em;
+}
+:lang(zh-CN) main h1 {
+  line-height: 1.25;
+}
+main p {
+  max-width: 760px;
+  line-height: 1.75;
+}
+main a {
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lab {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(16px, 3vw, 32px);
+  margin-top: 28px;
+}
+output {
+  font: 600 20px var(--mono);
+}
+#step {
+  width: 100%;
+  margin: 16px 0 22px;
+  accent-color: var(--rust);
+  cursor: pointer;
+}
+#runs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+#runs > div {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+}
+#runs b,
+.legend,
+small {
+  font-size: 14px;
+  color: var(--muted);
+}
+#runs strong {
+  font-size: 21px;
+  line-height: 1.25;
+}
+.trackline {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin: 6px 0;
+}
+.trackline span {
+  height: 19px;
+  background: #e7e6df;
+  border-radius: 2px;
+}
+.trackline .winner {
+  background: var(--hot);
+}
+.trackline .current {
+  box-shadow:
+    0 4px white,
+    0 7px var(--ink);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.legend span:last-child {
+  margin-left: auto;
+}
+pre {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 12px;
+  padding: 20px;
+  overflow: auto;
+  margin-top: 18px;
+  font: 14px/1.8 var(--mono);
+}
+.next {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 20px;
+  padding-top: 28px;
+  margin-top: 45px;
+}
+@media (max-width: 660px) {
+  #runs {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  main.wrap {
+    padding: 36px 0;
+  }
+  .legend span:last-child {
+    margin: 0;
+  }
+  .nav .links {
+    font-size: 13px;
+  }
+  .nav .wordmark {
+    font-size: 17px;
+    gap: 6px;
+  }
+}

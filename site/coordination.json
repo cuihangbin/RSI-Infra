@@ -1,0 +1,226 @@
+{
+  "mode": "simulation",
+  "spec": {
+    "engine": "sglang",
+    "tp": 4,
+    "workload_id": "shared-prefix-demo-v1",
+    "baseline": {
+      "cache_weight": 0.0,
+      "chunk_tokens": 512,
+      "memory_fraction": 0.7,
+      "attention": "flashinfer"
+    },
+    "space": {
+      "cache_weight": [
+        0.5,
+        1.0
+      ],
+      "chunk_tokens": [
+        2048
+      ],
+      "memory_fraction": [
+        0.9
+      ],
+      "attention": [
+        "triton"
+      ]
+    },
+    "slo": {
+      "ttft_ms": 100,
+      "tpot_ms": 5
+    },
+    "replay": {
+      "replicas": 2,
+      "blocks": 96,
+      "shadow_blocks": 82,
+      "block_size": 64,
+      "requests": 160,
+      "families": 6,
+      "prefix_tokens": 1024,
+      "suffix_tokens": 64,
+      "output_tokens": 8,
+      "interval_ms": 11,
+      "launch_ms": 0.8,
+      "profiles": {
+        "flashinfer": {
+          "prefill_ms": 0.018,
+          "decode_ms": 2.1
+        },
+        "triton": {
+          "prefill_ms": 0.014,
+          "decode_ms": 1.9
+        }
+      }
+    },
+    "search": {
+      "budget": 14,
+      "max_width": 2,
+      "min_gain": 0.02,
+      "train_seeds": [
+        11,
+        42
+      ],
+      "holdout_seeds": [
+        19,
+        23
+      ]
+    }
+  },
+  "baseline": {
+    "goodput": 19.778,
+    "ttft_ms": 456.884,
+    "tpot_ms": 2.1,
+    "hit_rate": 0.562
+  },
+  "trials": {
+    "gateway/cache_weight=0.5": {
+      "goodput": 19.566,
+      "ttft_ms": 304.996,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.629,
+      "verdict": "latency"
+    },
+    "gateway/cache_weight=1.0": {
+      "goodput": 50.825,
+      "ttft_ms": 255.108,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.681,
+      "verdict": "latency"
+    },
+    "scheduler/chunk_tokens=2048": {
+      "goodput": 21.758,
+      "ttft_ms": 335.084,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.582,
+      "verdict": "latency"
+    },
+    "engine/memory_fraction=0.9": {
+      "goodput": 79.0,
+      "ttft_ms": 121.372,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.742,
+      "verdict": "latency"
+    },
+    "kernel/attention=triton": {
+      "goodput": 77.348,
+      "ttft_ms": 145.524,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.577,
+      "verdict": "latency"
+    },
+    "engine/memory_fraction=0.9 + kernel/attention=triton": {
+      "goodput": 90.057,
+      "ttft_ms": 47.716,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.75,
+      "verdict": "pass"
+    },
+    "gateway/cache_weight=1.0 + engine/memory_fraction=0.9": {
+      "goodput": 90.055,
+      "ttft_ms": 68.484,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.833,
+      "verdict": "pass"
+    },
+    "gateway/cache_weight=1.0 + kernel/attention=triton": {
+      "goodput": 90.343,
+      "ttft_ms": 36.884,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.72,
+      "verdict": "pass"
+    },
+    "scheduler/chunk_tokens=2048 + engine/memory_fraction=0.9": {
+      "goodput": 88.738,
+      "ttft_ms": 79.684,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.755,
+      "verdict": "pass"
+    },
+    "scheduler/chunk_tokens=2048 + kernel/attention=triton": {
+      "goodput": 89.092,
+      "ttft_ms": 73.588,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.589,
+      "verdict": "pass"
+    },
+    "gateway/cache_weight=0.5 + engine/memory_fraction=0.9": {
+      "goodput": 89.825,
+      "ttft_ms": 81.62,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.788,
+      "verdict": "pass"
+    },
+    "gateway/cache_weight=0.5 + kernel/attention=triton": {
+      "goodput": 88.532,
+      "ttft_ms": 67.668,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.61,
+      "verdict": "pass"
+    },
+    "gateway/cache_weight=1.0 + scheduler/chunk_tokens=2048": {
+      "goodput": 85.31,
+      "ttft_ms": 109.508,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.732,
+      "verdict": "latency"
+    },
+    "gateway/cache_weight=0.5 + scheduler/chunk_tokens=2048": {
+      "goodput": 23.466,
+      "ttft_ms": 299.916,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.64,
+      "verdict": "latency"
+    }
+  },
+  "first": [
+    "gateway/cache_weight=0.5",
+    "gateway/cache_weight=1.0",
+    "scheduler/chunk_tokens=2048",
+    "engine/memory_fraction=0.9",
+    "kernel/attention=triton",
+    "engine/memory_fraction=0.9 + kernel/attention=triton",
+    "gateway/cache_weight=1.0 + engine/memory_fraction=0.9",
+    "gateway/cache_weight=1.0 + kernel/attention=triton",
+    "scheduler/chunk_tokens=2048 + engine/memory_fraction=0.9",
+    "scheduler/chunk_tokens=2048 + kernel/attention=triton",
+    "gateway/cache_weight=0.5 + engine/memory_fraction=0.9",
+    "gateway/cache_weight=0.5 + kernel/attention=triton",
+    "gateway/cache_weight=1.0 + scheduler/chunk_tokens=2048",
+    "gateway/cache_weight=0.5 + scheduler/chunk_tokens=2048"
+  ],
+  "repeat": [
+    "engine/memory_fraction=0.9",
+    "kernel/attention=triton",
+    "gateway/cache_weight=1.0",
+    "scheduler/chunk_tokens=2048",
+    "gateway/cache_weight=0.5",
+    "gateway/cache_weight=1.0 + kernel/attention=triton",
+    "engine/memory_fraction=0.9 + kernel/attention=triton",
+    "gateway/cache_weight=1.0 + engine/memory_fraction=0.9",
+    "gateway/cache_weight=0.5 + engine/memory_fraction=0.9",
+    "scheduler/chunk_tokens=2048 + kernel/attention=triton",
+    "scheduler/chunk_tokens=2048 + engine/memory_fraction=0.9",
+    "gateway/cache_weight=0.5 + kernel/attention=triton",
+    "gateway/cache_weight=1.0 + scheduler/chunk_tokens=2048",
+    "gateway/cache_weight=0.5 + scheduler/chunk_tokens=2048"
+  ],
+  "winner": "gateway/cache_weight=1.0 + kernel/attention=triton",
+  "holdout": {
+    "baseline": {
+      "goodput": 22.889,
+      "ttft_ms": 298.532,
+      "tpot_ms": 2.1,
+      "hit_rate": 0.624
+    },
+    "challenger": {
+      "goodput": 90.074,
+      "ttft_ms": 36.716,
+      "tpot_ms": 1.9,
+      "hit_rate": 0.772
+    }
+  },
+  "decisions": [
+    "recommend",
+    "recommend"
+  ]
+}

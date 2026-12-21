@@ -13,7 +13,7 @@
     <link rel="icon" href="assets/mark.svg" />
     <link rel="stylesheet" href="style.css?v=71185" />
     <script src="replay.js" defer></script>
-    <script src="app.js?v=71185" defer></script>
+    <script src="app.js?v=notes" defer></script>
   </head>
   <body>
     <header>
@@ -41,7 +41,9 @@
         <div class="wrap hero-inner">
           <div class="intro">
             <div class="eyebrow">
-              <i></i> <span data-zh="开源研究框架">Open source research</span><b> / </b> v0.2.0
+              <i></i>
+              <a data-notes href="notes.html" data-zh="推理实验手记 ↗">Inference notes ↗</a
+              ><b> / </b> v0.2.0
             </div>
             <h1>RSI-Infra</h1>
             <h2>
@@ -146,7 +148,12 @@
       </section>
       <section id="architecture" class="wrap">
         <div class="kicker" data-zh="02 / 协作架构">02 / Architecture</div>
-        <h2 data-zh="四个专家，一个协调器">Four specialists, one coordinator</h2>
+        <div class="section-head">
+          <h2 data-zh="四个专家，一个协调器">Four specialists, one coordinator</h2>
+          <a class="out" data-notes href="notes.html" data-zh="对比两轮搜索 →"
+            >Compare two searches →</a
+          >
+        </div>
         <p data-zh="各专家读取同一份基线。选择一个角色，查看它负责的参数和可能影响的其他层。">
           Every role reads the same baseline. Select a specialist to inspect its decision and the
           tradeoff across layers.
