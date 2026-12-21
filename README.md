@@ -1,19 +1,20 @@
+<div align="center">
+
+<a href="https://cuihangbin.github.io/RSI-Infra/"><img src="site/assets/banner.svg" width="100%" alt="RSI-Infra · Multi-agent optimization for LLM inference"></a>
+
+**[简体中文](README.zh-CN.md) · [Website](https://cuihangbin.github.io/RSI-Infra/) · [Interactive demo](https://cuihangbin.github.io/RSI-Infra/#demo) · [Leaderboard](https://cuihangbin.github.io/RSI-Infra/#benchmark) · [Runner guide](docs/runners.md) · [Apache 2.0](LICENSE)**
+
+</div>
+
 # RSI-Infra
 
-**Cross-layer experiments for SGLang and vLLM** · [简体中文](README.zh-CN.md) · [Runner guide](docs/runners.md) · [Apache 2.0](LICENSE)
+**Coordinate four specialists to optimize inference on SGLang and vLLM.** A warm replica has the right prefix but a long queue. An idle replica would need to recompute the prompt. RSI-Infra tests how routing, scheduling, memory and kernel decisions interact, then ranks configurations by requests per second that meet latency targets.
 
-When a router sends more traffic to a warm replica, the saved prefill work can disappear into the queue. RSI-Infra lets four specialists propose changes and measures their combined effect on **requests per second that meet latency targets**. The configuration planner produces a recommendation and a JSON record. The separate source lab can publish verified artifacts to a local staging directory.
+## A kernel experiment in 31 seconds
 
-## Source and kernel evolution · 0.2
+[![CPU trace from profiling and C kernel generation to verification and local staging](site/assets/demo.gif)](https://cuihangbin.github.io/RSI-Infra/#demo)
 
-[Run the source lab](docs/evolution.md) with a C compiler, a Triton GPU environment or a model endpoint and Docker. Two strategies compete on the same source revision. Only verified improvements can seed the next campaign.
-
-```bash
-python3 -m rsi_infra evolve --out runs/native --deploy runs/stage
-python3 -m rsi_infra rollback runs/stage
-```
-
-The native example rewrites a Python RMSNorm operator, emits C, compiles it and checks new input shapes. The optional staging switch affects local files. Running inference servers remain unchanged.
+This replay follows a recorded native RMSNorm experiment with timings omitted. [Pause the interactive version](https://cuihangbin.github.io/RSI-Infra/#demo) to step through the patch and verification.
 
 ## Run a first configuration experiment
 
@@ -26,18 +27,28 @@ python3 -m rsi_infra examples/dual-tp4.json --out runs/first.json
 python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs/second.json
 ```
 
-Each report needs a fresh path. For the installed CLI, run `python3 -m pip install .` in a virtual environment and use `rsi-infra` in place of `python3 -m rsi_infra`.
+The dual TP4 fixture uses a synthetic queue model for testing coordination. It is excluded from the public board. Use a fresh path for each report.
 
-**What to look for.** In the [dual TP4 fixture](examples/dual-tp4.json), two independent replicas serve 160 requests per seed. All five individual changes miss the 100 ms P99 time-to-first-token limit on at least one search seed. A combination can pass even when neither part does.
+## Source and kernel evolution · 0.2
 
-| Search trial | Worst P99 TTFT | Gate |
-| --- | ---: | --- |
-| Baseline | 456.88 ms | Reference |
-| Full prefix affinity weight | 255.11 ms | Miss |
-| Alternate attention profile | 145.52 ms | Miss |
-| Both together | 36.88 ms | Pass |
+[Run the source lab](docs/evolution.md) with a C compiler, a Triton GPU environment or a model endpoint and Docker. Two strategies compete on the same source revision. Only verified improvements can seed the next campaign.
 
-These are **synthetic queue simulation** results. The two backend names label hand-set timing profiles. The fixture does not measure GPUs, TP communication, numerical quality or relative kernel performance.
+```bash
+python3 -m rsi_infra evolve --out runs/native --deploy runs/stage
+python3 -m rsi_infra rollback runs/stage
+```
+
+The native example rewrites a Python RMSNorm operator, emits C, compiles it and checks new input shapes. The optional staging switch affects local files. Running inference servers remain unchanged.
+
+## Open benchmarks
+
+| Track | Metric | Setup |
+| --- | --- | --- |
+| Serving | SLO-compliant goodput ratio | Matched measurements on real engines |
+| Native CPU | RMSNorm speedup | C compiler and Python |
+| Triton GPU | RMSNorm speedup | CUDA, PyTorch and Triton |
+
+[Read the protocol](benchmarks/README.md) · [Submit a reproducible run](https://github.com/cuihangbin/RSI-Infra/issues/new?template=benchmark.yml) · [Explore the board](https://cuihangbin.github.io/RSI-Infra/#benchmark)
 
 ## How the agents cooperate
 

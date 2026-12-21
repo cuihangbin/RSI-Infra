@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RSI-Infra — Multi-agent inference optimization</title>
+    <meta
+      name="description"
+      content="Explore multi-agent optimization for SGLang and vLLM. Replay a native kernel experiment or run a reproducible benchmark."
+    />
+    <meta name="theme-color" content="#f9f8f4" />
+    <meta property="og:image" content="https://cuihangbin.github.io/RSI-Infra/assets/preview.png" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="replay.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="wordmark" href="#top"
+          ><img src="assets/mark.svg" width="35" height="35" alt="" /> RSI-Infra</a
+        >
+        <nav id="nav">
+          <a href="#demo" data-zh="实验回放">Demo</a
+          ><a href="#architecture" data-zh="架构">Architecture</a
+          ><a href="#benchmark" data-zh="排行榜">Benchmark</a
+          ><a href="#start" data-zh="快速开始">Quickstart</a>
+        </nav>
+        <div class="links">
+          <button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu / 目录">
+            ☰</button
+          ><button id="lang" aria-label="Switch language / 切换语言">中文</button
+          ><a class="git" href="https://github.com/cuihangbin/RSI-Infra">GitHub ↗</a>
+        </div>
+      </div>
+    </header>
+    <main id="top">
+      <div class="hero">
+        <div class="wrap hero-inner">
+          <div class="intro">
+            <div class="eyebrow">
+              <i></i> <span data-zh="开源研究框架">Open source research</span><b> / </b> v0.2.0
+            </div>
+            <h1>RSI-Infra</h1>
+            <h2>
+              <span data-zh="面向大模型推理的">Multi-agent optimization</span> <br /><span
+                data-zh="多智能体优化框架"
+                >for LLM inference</span
+              >
+            </h2>
+            <p
+              data-zh="让网关、调度、引擎与算子四层协同优化。在 SGLang 或 vLLM 上验证每个改动，保留可复现的实验记录。"
+            >
+              Coordinate changes across routing, scheduling, memory and kernels. Test them on SGLang
+              or vLLM and keep a record of every experiment.
+            </p>
+            <div class="actions">
+              <a class="primary" href="#start"
+                ><span data-zh="快速开始">Get started</span> <span>→</span></a
+              ><a id="watch" href="#demo" class="secondary"
+                ><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path fill="currentColor" d="M2 1v12l11-6Z" /></svg
+                ><span data-zh="观看回放">Watch replay</span></a
+              >
+            </div>
+          </div>
+          <figure>
+            <div class="plane">
+              <img src="assets/loop.svg" width="600" height="600" alt="" /><span></span><span></span
+              ><span></span><span></span>
+            </div>
+            <figcaption>
+              FIG. 01 &nbsp; / &nbsp;
+              <span data-zh="提案 → 测量 → 修正">Propose → Measure → Refine</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+      <section id="demo" class="wrap">
+        <div class="kicker" data-zh="01 / 运行轨迹">01 / Experiment trace</div>
+        <div class="section-head">
+          <h2 data-zh="跟踪一次内核优化">Follow a kernel rewrite</h2>
+          <a
+            class="out"
+            data-doc="evolution"
+            href="https://github.com/cuihangbin/RSI-Infra/blob/main/docs/evolution.md"
+            data-zh="源码实验指南 ↗"
+            >Source lab guide ↗</a
+          >
+        </div>
+        <p
+          data-zh="根据一次本机 CPU 实验重放。选择任一步，查看 Python 算子如何变成可回滚的 C 内核。"
+        >
+          Replay a recorded CPU run. Pick any step to see how a Python operator becomes a compiled C
+          kernel with a rollback path.
+        </p>
+        <div class="console">
+          <div class="console-bar">
+            <b><i></i> RMSNorm &nbsp; / &nbsp; CPU</b><span id="status"></span>
+          </div>
+          <div class="player">
+            <div id="steps"></div>
+            <div class="editor">
+              <div id="filename"></div>
+              <pre id="code"></pre>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="play"></button
+            ><input
+              type="range"
+              min="0"
+              max="31499"
+              value="0"
+              id="scrub"
+              aria-label="Seek / 定位"
+            /><time id="time">00:00</time><button id="again" aria-label="Replay / 重播">↺</button>
+          </div>
+        </div>
+        <div class="caption" id="caption"></div>
+      </section>
+      <section id="architecture" class="wrap">
+        <div class="kicker" data-zh="02 / 协作架构">02 / Architecture</div>
+        <h2 data-zh="四个专家，一个协调器">Four specialists, one coordinator</h2>
+        <p data-zh="各专家读取同一份基线。选择一个角色，查看它负责的参数和可能影响的其他层。">
+          Every role reads the same baseline. Select a specialist to inspect its decision and the
+          tradeoff across layers.
+        </p>
+        <div id="agents"></div>
+        <div class="detail">
+          <code id="knob"></code>
+          <p id="tradeoff"></p>
+        </div>
+        <div class="flow">
+          <span data-zh="单项试验">Individual trials</span> →
+          <span data-zh="组合排序">Rank combinations</span> →
+          <span data-zh="预留负载复测">Holdout replay</span> →
+          <span data-zh="推荐或保留基线">Recommend or retain</span>
+        </div>
+      </section>
+      <section id="benchmark" class="wrap">
+        <div class="kicker" data-zh="03 / 公开评测">03 / Open benchmark</div>
+        <div class="section-head">
+          <h2 data-zh="可复现的排行榜">Leaderboard</h2>
+          <a
+            class="out"
+            id="rules"
+            href="https://github.com/cuihangbin/RSI-Infra/tree/main/benchmarks"
+            data-zh="评测规则 ↗"
+            >Protocol ↗</a
+          >
+        </div>
+        <p data-zh="仅比较硬件和负载一致、通过独立复测的提交。选择赛道，查看复现与提交要求。">
+          Compare verified submissions on matching hardware and workloads. Choose a track to see
+          what to run and submit.
+        </p>
+        <div id="tracks"></div>
+        <div class="detail track">
+          <b id="metric"></b>
+          <p id="protocol"></p>
+        </div>
+        <div class="board">
+          <table>
+            <thead>
+              <tr>
+                <th data-zh="排名">Rank</th>
+                <th data-zh="方案">Method</th>
+                <th data-zh="环境">Environment</th>
+                <th id="unit"></th>
+                <th data-zh="记录">Evidence</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" role="status"></div>
+        </div>
+        <div class="actions">
+          <a
+            class="primary"
+            id="submit"
+            href="https://github.com/cuihangbin/RSI-Infra/issues/new?template=benchmark.yml"
+            data-zh="提交评测 ↗"
+            >Submit a run ↗</a
+          ><a class="out" href="leaderboard.json" download data-zh="下载 JSON ↓">Download JSON ↓</a>
+        </div>
+      </section>
+      <section id="start" class="wrap">
+        <div class="kicker" data-zh="04 / 快速开始">04 / Quickstart</div>
+        <h2 data-zh="在本机开始实验">Run it locally</h2>
+        <p
+          data-zh="Python 3.9 及以上即可回放双实例模拟。内核实验还需要 Linux 或 macOS 和 C 编译器。"
+        >
+          Start the two-replica simulation with Python 3.9+. Native kernel experiments also require
+          Linux or macOS and a C compiler.
+        </p>
+        <div class="install">
+          <div class="console-bar">
+            <b>Terminal</b><button id="copy" data-zh="复制命令">Copy commands</button>
+          </div>
+          <pre id="commands">
+git clone https://github.com/cuihangbin/RSI-Infra.git
+cd RSI-Infra
+python3 -m rsi_infra examples/dual-tp4.json --out runs/first.json</pre
+          >
+        </div>
+        <div class="actions">
+          <a
+            class="out"
+            data-doc="runners"
+            href="https://github.com/cuihangbin/RSI-Infra/blob/main/docs/runners.md"
+            data-zh="连接推理实例 ↗"
+            >Connect test servers ↗</a
+          ><a
+            class="out"
+            data-doc="evolution"
+            href="https://github.com/cuihangbin/RSI-Infra/blob/main/docs/evolution.md"
+            data-zh="生成并验证内核 ↗"
+            >Generate a kernel ↗</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="wordmark" href="#top"
+          ><img src="assets/mark.svg" width="30" height="30" alt="" />RSI-Infra</a
+        ><a href="https://github.com/cuihangbin" class="out">@cuihangbin</a
+        ><a href="https://github.com/cuihangbin/RSI-Infra/blob/main/LICENSE">Apache-2.0 ↗</a>
+      </div>
+    </footer>
+  </body>
+</html>

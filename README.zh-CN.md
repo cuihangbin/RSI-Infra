@@ -1,21 +1,20 @@
+<div align="center">
+
+<a href="https://cuihangbin.github.io/RSI-Infra/"><img src="site/assets/banner.svg" width="100%" alt="RSI-Infra · Multi-agent optimization for LLM inference"></a>
+
+**[English](README.md) · [项目官网](https://cuihangbin.github.io/RSI-Infra/?lang=zh) · [实验回放](https://cuihangbin.github.io/RSI-Infra/?lang=zh#demo) · [排行榜](https://cuihangbin.github.io/RSI-Infra/?lang=zh#benchmark) · [接入指南](docs/runners.zh-CN.md) · [Apache 2.0](LICENSE)**
+
+</div>
+
 # RSI-Infra
 
-**面向 SGLang 和 vLLM 的多智能体推理优化框架** · [English](README.md) · [接入指南](docs/runners.zh-CN.md) · [Apache 2.0](LICENSE)
+**让四个专家协同优化 SGLang 和 vLLM 推理。** 一台实例缓存了大部分输入，但排队很长。另一台几乎空闲，却要重新计算前缀。RSI-Infra 让网关、调度、引擎和算子专家提出方案，再以符合延迟要求的有效吞吐量筛选组合。
 
-一台实例已经缓存了大部分输入，但排队很长。另一台几乎空闲，却需要重新计算前缀。下一条请求该发给谁？
+## 31 秒看懂一次内核实验
 
-RSI-Infra 让网关、调度、引擎和算子四个专家分别提出改动，再由协调器组合验证。它以**每秒满足延迟目标的请求数**衡量收益，输出推荐配置和 JSON 实验记录。发布决策由使用者掌握。
+[![从性能分析、C 内核生成到复测与本地预发布的 CPU 轨迹](site/assets/demo.gif)](https://cuihangbin.github.io/RSI-Infra/?lang=zh#demo)
 
-## 0.2 新增源码和内核实验
-
-[源码实验指南](docs/evolution.zh-CN.md)提供三种运行方式，分别使用本机 C 编译器、Triton GPU 环境，或模型接口与 Docker。两种策略在同一版源码上竞争，只有通过复测的经验才能用于下一次搜索。
-
-```bash
-python3 -m rsi_infra evolve --out runs/native --deploy runs/stage
-python3 -m rsi_infra rollback runs/stage
-```
-
-本机示例改写 Python RMSNorm 算子，生成并编译 C 内核，再用不同形状的输入校验。预发布只切换本地目录中的版本，正在运行的推理服务不会被修改。
+上图根据一次本机 RMSNorm 实验记录制作，省略计时数据。[交互版](https://cuihangbin.github.io/RSI-Infra/?lang=zh#demo)可以暂停、拖动或逐步查看实际补丁。
 
 ## 参数搜索快速开始
 
@@ -28,18 +27,28 @@ python3 -m rsi_infra examples/dual-tp4.json --out runs/first.json
 python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs/second.json
 ```
 
-每次运行使用新的报告路径。也可以在虚拟环境里执行 `python3 -m pip install .`，随后用 `rsi-infra` 替代 `python3 -m rsi_infra`。
+双 TP4 示例使用合成负载，仅用于检查协调逻辑，不参与公开排名。每次使用新的报告路径。
 
-**先看一个反直觉的结果。** [双 TP4 示例](examples/dual-tp4.json)模拟两个独立实例，每个随机种子生成 160 条请求。五种单项改动都至少有一轮超过了 100 毫秒的 P99 首 Token 延迟上限。把网关和算子的改动放在一起，结果就不同了。
+## 0.2 新增源码和内核实验
 
-| 搜索阶段的配置 | 各轮最差 P99 首 Token 延迟 | 判定 |
-| --- | ---: | --- |
-| 基线 | 456.88 毫秒 | 对照 |
-| 前缀亲和权重调至 1 | 255.11 毫秒 | 超限 |
-| 切换注意力耗时参数 | 145.52 毫秒 | 超限 |
-| 两项同时启用 | 36.88 毫秒 | 通过 |
+[源码实验指南](docs/evolution.zh-CN.md)提供三种运行方式，分别使用本机 C 编译器、Triton GPU 环境，或模型接口与 Docker。两种策略在同一版源码上竞争，只有通过复测的经验才能用于下一次搜索。
 
-以上数据来自**合成队列模拟**。示例中两个后端的耗时是手工设定的。它没有测量 GPU、TP 通信、模型质量或真实算子性能，不能据此判断哪个后端更快。
+```bash
+python3 -m rsi_infra evolve --out runs/native --deploy runs/stage
+python3 -m rsi_infra rollback runs/stage
+```
+
+本机示例改写 Python RMSNorm 算子，生成并编译 C 内核，再用不同形状的输入校验。预发布只切换本地目录中的版本，正在运行的推理服务不会被修改。
+
+## 公开评测
+
+| 赛道 | 核心指标 | 复现条件 |
+| --- | --- | --- |
+| 推理服务 | 满足延迟目标的有效吞吐量比 | 两组可比的真实引擎测量 |
+| 本机 CPU | RMSNorm 加速比 | C 编译器及 Python |
+| Triton GPU | RMSNorm 加速比 | CUDA、PyTorch 与 Triton |
+
+[评测规则](benchmarks/README.zh-CN.md) · [提交可复现实验](https://github.com/cuihangbin/RSI-Infra/issues/new?template=benchmark.yml) · [浏览榜单](https://cuihangbin.github.io/RSI-Infra/?lang=zh#benchmark)
 
 ## 四个专家如何协作
 

@@ -1,0 +1,48 @@
+name: Benchmark submission / 评测提交
+description: Submit a reproducible run for review / 提交可复现实验供审核
+title: "[Benchmark] "
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Track / 赛道
+      options:
+        - Serving
+        - Native CPU
+        - Triton GPU
+    validations:
+      required: true
+  - type: input
+    id: method
+    attributes:
+      label: Method and Git commit / 方法和代码版本
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Environment / 实验环境
+      description: Hardware, software versions, model revision, topology and power limits / 硬件、软件版本、模型版本、拓扑与功耗限制
+    validations:
+      required: true
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Reproduction / 如何复现
+      description: Commands, baseline, workloads, seed sets, SLOs and cache warmup / 命令、基线、负载、种子、延迟目标及预热方式
+    validations:
+      required: true
+  - type: textarea
+    id: artifacts
+    attributes:
+      label: Evidence / 实验证据
+      description: Link redacted reports, patch, inputs and validation logs. Remove secrets and private prompts. / 附脱敏报告、补丁、输入与验证日志，请删除密钥和私有请求。
+    validations:
+      required: true
+  - type: checkboxes
+    id: provenance
+    attributes:
+      label: Data source / 数据来源
+      options:
+        - label: Real measurements with a reproducible baseline / 实际测量且基线可复现
+          required: true
