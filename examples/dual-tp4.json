@@ -1,0 +1,32 @@
+{
+  "engine": "sglang",
+  "tp": 4,
+  "workload_id": "shared-prefix-demo-v1",
+  "baseline": {
+    "cache_weight": 0.0,
+    "chunk_tokens": 512,
+    "memory_fraction": 0.7,
+    "attention": "flashinfer"
+  },
+  "space": {
+    "cache_weight": [0.5, 1.0],
+    "chunk_tokens": [2048],
+    "memory_fraction": [0.9],
+    "attention": ["triton"]
+  },
+  "slo": {"ttft_ms": 100, "tpot_ms": 5},
+  "replay": {
+    "replicas": 2, "blocks": 96, "shadow_blocks": 82, "block_size": 64,
+    "requests": 160, "families": 6, "prefix_tokens": 1024,
+    "suffix_tokens": 64, "output_tokens": 8, "interval_ms": 11,
+    "launch_ms": 0.8,
+    "profiles": {
+      "flashinfer": {"prefill_ms": 0.018, "decode_ms": 2.1},
+      "triton": {"prefill_ms": 0.014, "decode_ms": 1.9}
+    }
+  },
+  "search": {
+    "budget": 14, "max_width": 2, "min_gain": 0.02,
+    "train_seeds": [11, 42], "holdout_seeds": [19, 23]
+  }
+}

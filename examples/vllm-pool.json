@@ -1,0 +1,9 @@
+{
+  "engine": "vllm", "tp": 4, "workload_id": "local-calibration-v1",
+  "baseline": {"cache_weight": 0.0, "chunk_tokens": 2048, "memory_fraction": 0.8, "attention": "flashinfer"},
+  "space": {"cache_weight": [1.0], "chunk_tokens": [], "memory_fraction": [], "attention": []},
+  "slo": {"ttft_ms": 1000, "tpot_ms": 80},
+  "replay": {"replicas": 2, "requests": 2},
+  "search": {"budget": 1, "max_width": 1, "min_gain": 0.02,
+             "train_seeds": [11, 42], "holdout_seeds": [19, 23]}
+}

@@ -1,0 +1,78 @@
+# RSI-Infra
+
+**Cross-layer experiments for SGLang and vLLM** · [简体中文](README.zh-CN.md) · [Runner guide](docs/runners.md) · [Apache 2.0](LICENSE)
+
+When a router sends more traffic to a warm replica, the saved prefill work can disappear into the queue. RSI-Infra lets four specialists propose changes and measures their combined effect on **requests per second that meet latency targets**. It produces a recommendation and a JSON record. It never deploys the winner.
+
+## Run a first experiment
+
+Python 3.9+ and the standard library are enough for the CPU demo. No model, API key or GPU is needed.
+
+```bash
+git clone https://github.com/cuihangbin/RSI-Infra.git
+cd RSI-Infra
+python3 -m rsi_infra examples/dual-tp4.json --out runs/first.json
+python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs/second.json
+```
+
+Each report needs a fresh path. For the installed CLI, run `python3 -m pip install .` in a virtual environment and use `rsi-infra` in place of `python3 -m rsi_infra`.
+
+**What to look for.** In the [dual TP4 fixture](examples/dual-tp4.json), two independent replicas serve 160 requests per seed. All five individual changes miss the 100 ms P99 time-to-first-token limit on at least one search seed. A combination can pass even when neither part does.
+
+| Search trial | Worst P99 TTFT | Gate |
+| --- | ---: | --- |
+| Baseline | 456.88 ms | Reference |
+| Full prefix affinity weight | 255.11 ms | Miss |
+| Alternate attention profile | 145.52 ms | Miss |
+| Both together | 36.88 ms | Pass |
+
+These are **synthetic queue simulation** results. The two backend names label hand-set timing profiles. The fixture does not measure GPUs, TP communication, numerical quality or relative kernel performance.
+
+## How the agents cooperate
+
+```mermaid
+flowchart LR
+  A[Baseline replay] --> B[Shared metrics and SLOs]
+  B --> G[Gateway]
+  B --> S[Scheduler]
+  B --> E[Engine]
+  B --> K[Kernel]
+  G & S & E & K --> C[Coordinator]
+  C --> D[Measure individual changes]
+  D --> F[Rank and test combinations]
+  F --> H[Retest one winner on held-out seeds]
+  H --> I[Recommend or keep baseline]
+  F -. Search history .-> B
+```
+
+| Specialist | Owns | Experiment |
+| --- | --- | --- |
+| Gateway | `cache_weight` | Balance waiting time and predicted prefix reuse |
+| Scheduler | `chunk_tokens` | Vary prefill chunks or the batched token budget |
+| Engine | `memory_fraction` | Vary the engine-specific memory budget |
+| Kernel | `attention` | Select an approved attention backend |
+
+The offline planner enumerates allowed values. With [optional model calls](docs/runners.md#model-assisted-proposals), each active role gets the same baseline, constraints and prior scores, then selects one value and explains the expected tradeoff. Roles own separate knobs. The coordinator rejects conflicting writes and tests changes sequentially to avoid resource contention.
+
+1. **Measure.** Run each candidate on the same search seeds. The budget counts configurations, excluding baseline and final verification. Singles come first. Set `max_width` to 1 for an ablation or up to 4 for joint trials.
+2. **Coordinate.** Rank untested combinations by the sum of measured individual goodput changes. A previous joint measurement takes precedence. For valid combinations, `interaction_rps` is observed gain minus the sum of individual gains. This is descriptive and sensitive to noise.
+3. **Verify.** Require zero failed requests, passing quality checks and both P99 limits on every seed. Mean goodput must improve by at least `min_gain` and strictly beat baseline. Retest only the strongest eligible candidate and the baseline on disjoint seeds. A failed retest keeps the baseline.
+4. **Reuse evidence.** Pass the report as `--history` to prioritize future trials. The fingerprint covers the spec, mode and runner file. Change `workload_id` when hardware, prompts, model or server versions change. Only search scores inform ordering. The current implementation learns trial priorities, without training model weights or rewriting engine code.
+
+### Cache ownership
+
+The gateway tracks one approximate block trie per replica. It pins paths for in-flight requests and evicts unpinned least-recently-used leaves. The simulator maintains separate local indexes and uses only the selected replica's local match to skip prefill. A wrong prediction can waste time. Live engines always receive the whole prompt and control their own KV memory.
+
+## Connect test servers
+
+See [the runner guide](docs/runners.md) for a two-endpoint streaming example, the subprocess contract, and model-assisted proposals. The included client operates on preconfigured pools. Engine flags are suggestions to verify against your installed version. The CPU fixture models serial service per replica, full prompt blocks and a fixed decode cost. It omits continuous batching and generated-token KV growth.
+
+## Develop
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Start with [agent roles](rsi_infra/agents.py), [coordination and gates](rsi_infra/coordinator.py) or [the cache model](rsi_infra/cache.py). Contributions should include a reproducible test, workload assumptions and a clear distinction between simulation and measured serving results. Keep private prompts and credentials out of reports.
+
+Related work includes [RSIBench-Infra](https://rsibench-infra.github.io/), [SGLang](https://github.com/sgl-project/sglang) and [vLLM](https://github.com/vllm-project/vllm). RSI-Infra is an independent project.

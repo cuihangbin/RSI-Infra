@@ -1,0 +1,15 @@
+{
+  "workload_id": "local-calibration-v1",
+  "model": "replace-with-served-model",
+  "engine": "vllm", "tp": 4,
+  "pools": [{
+    "config": {"attention": "flashinfer", "chunk_tokens": 2048, "memory_fraction": 0.8},
+    "urls": ["http://127.0.0.1:30000", "http://127.0.0.1:30001"]
+  }],
+  "interval_ms": 20, "clients": 8, "timeout": 60,
+  "queue_cost_ms": 8, "prefill_ms": 0.02, "blocks": 256, "block_size": 2,
+  "prompts": [
+    {"tokens": [101,102,103], "max_tokens": 8, "expected": "replace with reference A"},
+    {"tokens": [101,102,104], "max_tokens": 8, "expected": "replace with reference B"}
+  ]
+}

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rsi-infra"
+version = "0.1.0"
+description = "Coordinate and verify cross-layer inference experiments for SGLang and vLLM"
+requires-python = ">=3.9"
+readme = "README.md"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.scripts]
+rsi-infra = "rsi_infra.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/cuihangbin/RSI-Infra"
+
+[tool.setuptools]
+packages = ["rsi_infra"]
