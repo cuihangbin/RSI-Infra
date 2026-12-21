@@ -11,9 +11,9 @@
     <meta name="theme-color" content="#f9f8f4" />
     <meta property="og:image" content="https://cuihangbin.github.io/RSI-Infra/assets/preview.png" />
     <link rel="icon" href="assets/mark.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=71185" />
     <script src="replay.js" defer></script>
-    <script src="app.js" defer></script>
+    <script src="app.js?v=71185" defer></script>
   </head>
   <body>
     <header>
@@ -22,7 +22,8 @@
           ><img src="assets/mark.svg" width="35" height="35" alt="" /> RSI-Infra</a
         >
         <nav id="nav">
-          <a href="#demo" data-zh="实验回放">Demo</a
+          <a data-case href="dmtp.html" data-zh="GPU 案例">GPU case</a
+          ><a href="#demo" data-zh="实验回放">Demo</a
           ><a href="#architecture" data-zh="架构">Architecture</a
           ><a href="#benchmark" data-zh="排行榜">Benchmark</a
           ><a href="#start" data-zh="快速开始">Quickstart</a>
@@ -64,6 +65,10 @@
                 ><span data-zh="观看回放">Watch replay</span></a
               >
             </div>
+            <a class="gpu-entry" data-case href="dmtp.html">
+              <span data-zh="GPU 实验案例">GPU case study</span>
+              <span data-zh="单卡 H20 上的 DMTP →">DMTP on one H20 →</span>
+            </a>
           </div>
           <figure>
             <div class="plane">
@@ -77,10 +82,10 @@
           </figure>
         </div>
       </div>
-      <a id="case-link" class="wrap case-link" href="dmtp.html">
+      <a id="case-link" data-case class="wrap case-link" href="dmtp.html">
         <span class="case-title">
-          <span class="kicker" data-zh="单卡 H20 案例 / vLLM #71185"
-            >H20 case study / vLLM #71185</span
+          <span class="kicker" data-zh="GPU 实验案例 · 单卡 H20 / vLLM #71185"
+            >GPU case study · H20 / vLLM #71185</span
           >
           <strong data-zh="DMTP 每轮接受更多 Token，为什么吞吐量反而更低？"
             >DMTP accepted more tokens per round. Why was it slower?</strong
@@ -206,7 +211,13 @@
       </section>
       <section id="start" class="wrap">
         <div class="kicker" data-zh="04 / 快速开始">04 / Quickstart</div>
-        <h2 data-zh="在本机开始实验">Run it locally</h2>
+        <div class="section-head">
+          <h2 data-zh="在本机开始实验">Run it locally</h2>
+          <a class="gpu-entry" data-case href="dmtp.html">
+            <span data-zh="GPU 实验案例">GPU case study</span>
+            <span data-zh="查看单卡 H20 实测 →">View H20 results →</span>
+          </a>
+        </div>
         <p
           data-zh="Python 3.9 及以上即可回放双实例模拟。内核实验还需要 Linux 或 macOS 和 C 编译器。"
         >

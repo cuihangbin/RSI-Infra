@@ -488,10 +488,12 @@ footer .wrap {
 footer .wordmark {
   margin-right: auto;
 }
-@media (max-width: 930px) {
+@media (max-width: 1000px) {
   nav {
     gap: 15px;
   }
+}
+@media (max-width: 930px) {
   .hero-inner {
     gap: 26px;
   }
@@ -516,7 +518,7 @@ footer .wordmark {
     padding: 20px;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 850px) {
   .nav {
     height: 62px;
   }
@@ -532,6 +534,8 @@ footer .wordmark {
   .wordmark {
     font-size: 20px;
   }
+}
+@media (max-width: 780px) {
   .hero-inner {
     display: block;
     padding: 49px 0 40px;
@@ -655,7 +659,7 @@ footer .wordmark {
 #menu {
   display: none;
 }
-@media (max-width: 780px) {
+@media (max-width: 850px) {
   #menu {
     display: block;
     font-size: 19px;
@@ -670,12 +674,43 @@ footer .wordmark {
     padding: 20px 6%;
     border-bottom: 1px solid var(--line);
   }
+}
+@media (max-width: 780px) {
   .intro h2 {
     font-size: clamp(25px, 7.4vw, 32px);
   }
   .links {
     gap: 12px;
   }
+}
+nav [data-case] {
+  color: var(--rust);
+  font-weight: 600;
+}
+.gpu-entry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 44px;
+}
+.intro .gpu-entry {
+  margin-top: 12px;
+}
+.gpu-entry span:first-child {
+  color: var(--rust);
+  background: #ffeadf;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 5px;
+}
+.gpu-entry:hover span:last-child,
+nav [data-case]:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .case-link {
   display: grid;
