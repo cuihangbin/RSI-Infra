@@ -14,6 +14,11 @@ from .coordinator import run
 
 
 def main():
+    if sys.argv[1:2] == ["profile"]:
+        from . import gpu
+
+        return gpu.main(sys.argv[2:])
+
     if sys.argv[1:2] in (["evolve"], ["rollback"]):
         from . import evolve
 
@@ -22,7 +27,7 @@ def main():
         )
     parser = argparse.ArgumentParser(
         description="Compare inference configurations on fixed traces.",
-        epilog="Other commands: rsi-infra evolve --help | rsi-infra rollback --help",
+        epilog="Other commands: rsi-infra profile --help | rsi-infra evolve --help | rsi-infra rollback --help",
     )
     parser.add_argument("spec", type=Path)
     parser.add_argument("--out", type=Path, default=Path("runs/report.json"))
@@ -30,10 +35,13 @@ def main():
     parser.add_argument(
         "--runner", type=Path, help="trusted executable for external benchmarks"
     )
+    parser.add_argument("--profile-gpus", help="local nvidia-smi indexes, e.g. 0,1")
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--chat-url", help="OpenAI-compatible chat completions URL")
     parser.add_argument("--model")
     args = parser.parse_args()
+    if args.profile_gpus is not None and not args.runner:
+        parser.error("--profile-gpus requires an external runner")
     if bool(args.chat_url) != bool(args.model) or args.timeout <= 0:
         parser.error("provide both --chat-url and --model, and a positive timeout")
     try:
@@ -49,6 +57,11 @@ def main():
         if args.runner:
             runner_id = hashlib.sha256(args.runner.read_bytes()).hexdigest()
             runner = partial(external, args.runner.resolve(), args.timeout)
+            if args.profile_gpus is not None:
+                from .gpu import monitored
+
+                runner = monitored(runner, args.profile_gpus)
+                runner_id += ":gpu:" + args.profile_gpus
         if args.model:
             choose = partial(
                 chat_choice, args.chat_url, args.model, timeout=args.timeout
