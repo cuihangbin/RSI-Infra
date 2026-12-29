@@ -19,9 +19,13 @@ export RSI_POOL_MANIFEST="$PWD/runs/my-pool.json"
 rsi-infra examples/vllm-pool.json --runner examples/pool_runner.py --out runs/live.json
 ```
 
-The client expects an unauthenticated, trusted OpenAI-compatible `/v1/completions` endpoint accepting token IDs, SSE text chunks, a final usage object with `prompt_tokens_details.cached_tokens`, and `[DONE]`. Verify these fields on your engine version. Missing telemetry, changed prompt length or fewer than two generated tokens stop the campaign. Streaming TPOT approximates token timing from first and last nonempty text chunks. Coalesced chunks can bias it. TTFT includes client waiting time from the scheduled arrival.
+The client expects an unauthenticated, trusted OpenAI-compatible `/v1/completions` endpoint accepting token IDs, SSE text chunks, a final usage object with `prompt_tokens_details.cached_tokens`, and `[DONE]`. Verify these fields on your engine version. Missing telemetry, changed prompt length or fewer than two generated tokens stop the campaign. Streaming TPOT is a client estimate. The example rejects coincident first/last timestamps and nonempty text chunk counts that differ from the completion token count. Even equal counts cannot prove one chunk per token. For grouped speculative output use a custom runner with server token timing. TTFT includes client waiting time from the scheduled arrival.
 
-The pool example shuffles a fixed corpus by seed. This tests new orders of the same prompts. It does not ensure unseen content. Shadow state starts empty each invocation, while remote caches can stay warm. For decision-grade comparisons, control cache warmup, use a separate evaluation corpus, counterbalance execution order and repeat trials with a custom runner. Check [SGLang tuning](https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/hyperparameter_tuning.mdx) and [vLLM scheduler configuration](https://docs.vllm.ai/en/stable/api/vllm/config/scheduler/). The two engines give different meanings to token budgets and memory fractions.
+The pool shuffles prompts by seed. For separate evaluation content, add a same-size `holdout_prompts` array to the manifest. Exact search duplicates are rejected. Otherwise only the order changes. The shadow index starts empty on each invocation. Remote engines may retain cached prompts. Use dedicated servers and equivalent cache preparation before each timed run.
+
+## Order sensitivity
+
+External tasks include `phase` (`search` or `holdout`). Search still measures each configuration once per search seed. Each holdout seed now costs **four** calls in baseline, challenger, challenger, baseline order. Both forward and reverse comparisons must independently pass the quality, latency and gain checks. The report keeps reverse samples under `holdout.reverse` and flags `order_disagreement` if verdicts differ. The board pools both orders. This controls order sensitivity but cannot reset a remote cache or repair a biased search shortlist. Simulation remains single-pass.
 
 ## Custom runner
 

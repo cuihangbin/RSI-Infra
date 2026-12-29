@@ -68,9 +68,21 @@ def serving(report):
         and not set(seeds).intersection(search["train_seeds"]),
         "use at least two disjoint holdout seeds",
     )
+    holdout = report["holdout"]
+    groups = [holdout]
+    if "protocol" in holdout or "reverse" in holdout:
+        require(holdout.get("protocol") == "ABBA", "invalid holdout protocol")
+        groups.append(holdout["reverse"])
+    pairs = [_serving_pair(report, group, seeds) for group in groups]
+    return "serving", sum(b for a, b in pairs) / sum(a for a, b in pairs)
+
+
+def _serving_pair(report, holdout, seeds):
+    spec = report["experiment"]
+    search = spec["search"]
     values = []
     for label in ("baseline", "challenger"):
-        group = report["holdout"][label]
+        group = holdout[label]
         expected = spec["baseline"] if label == "baseline" else report["selected"]
         require(group["config"] == expected, "wrong configuration")
         rows = group["samples"]
@@ -90,10 +102,10 @@ def serving(report):
                     )
         values.append(statistics.mean(numeric(r["goodput"], True) for r in rows))
     require(
-        values[1] >= values[0] * (1 + numeric(search["min_gain"])),
+        values[1] > values[0] and values[1] >= values[0] * (1 + numeric(search["min_gain"])),
         "gain below threshold",
     )
-    return "serving", values[1] / values[0]
+    return values
 
 
 def kernel(report):
