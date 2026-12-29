@@ -19,13 +19,17 @@ export RSI_POOL_MANIFEST="$PWD/runs/my-pool.json"
 rsi-infra examples/vllm-pool.json --runner examples/pool_runner.py --out runs/live.json
 ```
 
-客户端假设可信内网的 `/v1/completions` 接口无需鉴权，支持 Token ID 输入、SSE 文本流、包含 `prompt_tokens_details.cached_tokens` 的最终 usage 和 `[DONE]`。请核实服务版本是否返回这些字段。遥测缺失、输入长度变化或生成不足两个 Token 时中止实验。TPOT 根据首尾非空文本分片的时间估算，合并分片可能造成偏差。TTFT 从计划到达时刻开始计算，包含客户端排队。
+客户端假设可信内网的 `/v1/completions` 接口无需鉴权，支持 Token ID 输入、SSE 文本流、包含 `prompt_tokens_details.cached_tokens` 的最终 usage 和 `[DONE]`。请核实服务版本是否返回这些字段。遥测缺失、输入长度变化或生成不足两个 Token 时中止实验。TPOT 根据首尾非空文本分片的时间估算，若非空分片数与输出 Token 数不符或首尾时间相同，脚本会中止。分片数相同也不能保证一一对应，合并输出建议使用带服务端计时的自定义脚本。TTFT 从计划到达时刻开始计算，包含客户端排队。
 
-示例对同一语料按种子重新排序，复测只改变请求顺序。每次运行都会重建网关索引，服务端缓存可能仍有残留。严谨对比需要用自定义脚本控制预热、使用独立复测语料、交替运行顺序并重复测量。两种引擎的 Token 预算与显存比例语义有差别，详情见 [SGLang 调优](https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/hyperparameter_tuning.mdx)和 [vLLM 调度配置](https://docs.vllm.ai/en/stable/api/vllm/config/scheduler/)。
+在清单中添加与搜索集等长的 `holdout_prompts` 可独立复测。脚本拒绝与搜索集完全相同的输入。未提供时只改变请求顺序。每次都会重建网关索引，服务端缓存需要自行控制预热。
+
+外部任务通过 `phase` 区分搜索和复测。每个复测种子按基线、候选、候选、基线的顺序调用四次。两种顺序都满足质量、延迟与收益要求才推荐，结果不一致时保留基线。反向数据写入 `holdout.reverse`。模拟模式沿用原有流程。
+
+两种引擎的 Token 预算与显存比例语义有差别，详情见 [SGLang 调优](https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/hyperparameter_tuning.mdx)和 [vLLM 调度配置](https://docs.vllm.ai/en/stable/api/vllm/config/scheduler/)。
 
 ## 自定义测量脚本
 
-通过 `--runner` 指定已审查的可执行文件。它以当前用户权限运行，每个配置和种子调用一次，每次 `--timeout` 默认为 600 秒。标准输入接收一个 JSON 对象。以下为 vLLM 示例。
+通过 `--runner` 指定已审查的可执行文件。它以当前用户权限运行，搜索阶段每个配置和种子调用一次，复测阶段每个配置和种子调用两次，每次 `--timeout` 默认为 600 秒。标准输入接收一个 JSON 对象。以下为 vLLM 示例。
 
 ```json
 {

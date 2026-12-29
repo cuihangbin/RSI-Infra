@@ -114,6 +114,13 @@ def measure_group(spec, config, seeds, runner, phase="search"):
             "phase": phase,
             "slo": spec["slo"],
         }
+        if "topology" in config:
+            layout = config["topology"]
+            task.update(layout)
+            task["argv"].extend(["--tensor-parallel-size", str(layout["tp"]),
+                                 "--data-parallel-size", str(layout["dp"])])
+            if layout["ep"] > 1:
+                task["argv"].append("--enable-expert-parallel")
         row = runner(task) if runner else replay(
             spec["replay"], config, spec["slo"], seed
         )

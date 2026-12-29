@@ -49,6 +49,15 @@ python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs
 
 The dual TP4 fixture uses a synthetic queue model for testing coordination. It is excluded from the public board. Use a fresh path for each report.
 
+## Plan MoE deployments and inspect GPU load
+
+```bash
+python3 -m rsi_infra plan examples/moe-8gpu.json --out runs/plan.json
+python3 -m rsi_infra profile examples/gpu-window.csv
+```
+
+These offline examples use illustrative data. [Run the planner with a benchmark runner](docs/parallelism.md) to compare TP, DP, EP and replica layouts by measured goodput. External searches now verify in both execution orders per holdout seed. Add `--profile-gpus 0,1` to sample local devices while a runner executes.
+
 ## Source and kernel evolution · 0.2
 
 [Run the source lab](docs/evolution.md) with a C compiler, a Triton GPU environment or a model endpoint and Docker. Two strategies compete on the same source revision. Only verified improvements can seed the next campaign.

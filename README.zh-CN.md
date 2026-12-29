@@ -49,6 +49,15 @@ python3 -m rsi_infra examples/dual-tp4.json --history runs/first.json --out runs
 
 双 TP4 示例使用合成负载，仅用于检查协调逻辑，不参与公开排名。每次使用新的报告路径。
 
+## MoE 并行策略搜索与 GPU 性能分析
+
+```bash
+python3 -m rsi_infra plan examples/moe-8gpu.json --out runs/plan.json
+python3 -m rsi_infra profile examples/gpu-window.csv
+```
+
+示例使用假设参数，离线仅估算显存与 Attention 通信量。接入外部压测后，按满足 SLO 的请求吞吐对比 TP、DP、EP 与独立实例数。每个复验种子都按 A→B→B→A 的顺序验证，同一候选在正反两种顺序下都达标才推荐。可加 `--profile-gpus 0,1` 采集本机 GPU 指标。详见[运行指南](docs/parallelism.md)。
+
 ## 0.2 新增源码和内核实验
 
 [源码实验指南](docs/evolution.zh-CN.md)提供三种运行方式，分别使用本机 C 编译器、Triton GPU 环境，或模型接口与 Docker。两种策略在同一版源码上竞争，只有通过复测的经验才能用于下一次搜索。

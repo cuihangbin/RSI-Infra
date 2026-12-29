@@ -29,7 +29,7 @@ External tasks include `phase` (`search` or `holdout`). Search still measures ea
 
 ## Custom runner
 
-Pass an executable file to `--runner`. It runs with your local permissions once per configuration and seed. Use only reviewed code. `--timeout` defaults to 600 seconds per invocation. Read one JSON object from stdin. Example input for the vLLM fixture:
+Pass an executable file to `--runner`. It runs with your local permissions once per search configuration and seed, then twice per finalist and holdout seed. Use only reviewed code. `--timeout` defaults to 600 seconds per invocation. Read one JSON object from stdin. Example input for the vLLM fixture:
 
 ```json
 {

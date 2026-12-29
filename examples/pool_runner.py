@@ -80,7 +80,10 @@ def benchmark(task, manifest):
     pools = [p for p in manifest["pools"] if p["config"] == knobs]
     if len(pools) != 1:
         raise ValueError(f"expected one matching test pool for {knobs}")
-    for key in ("engine", "tp", "workload_id"):
+    keys = ["engine", "workload_id"]
+    if "topology" not in cfg:
+        keys.append("tp")
+    for key in keys:
         if manifest[key] != task[key]:
             raise ValueError(f"mismatched {key}")
     urls = pools[0]["urls"]

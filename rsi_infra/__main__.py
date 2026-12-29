@@ -25,9 +25,11 @@ def main():
         return (evolve.main if sys.argv[1] == "evolve" else evolve.rollback)(
             sys.argv[2:]
         )
+    planning = sys.argv[1:2] == ["plan"]
     parser = argparse.ArgumentParser(
+        prog="rsi-infra plan" if planning else None,
         description="Compare inference configurations on fixed traces.",
-        epilog="Other commands: rsi-infra profile --help | rsi-infra evolve --help | rsi-infra rollback --help",
+        epilog="Other commands: rsi-infra plan --help | rsi-infra profile --help | rsi-infra evolve --help | rsi-infra rollback --help",
     )
     parser.add_argument("spec", type=Path)
     parser.add_argument("--out", type=Path, default=Path("runs/report.json"))
@@ -39,7 +41,9 @@ def main():
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--chat-url", help="OpenAI-compatible chat completions URL")
     parser.add_argument("--model")
-    args = parser.parse_args()
+    args = parser.parse_args(sys.argv[2:] if planning else sys.argv[1:])
+    if planning and (args.history or args.chat_url):
+        parser.error("topology search does not use history or model proposals")
     if args.profile_gpus is not None and not args.runner:
         parser.error("--profile-gpus requires an external runner")
     if bool(args.chat_url) != bool(args.model) or args.timeout <= 0:
@@ -66,7 +70,16 @@ def main():
             choose = partial(
                 chat_choice, args.chat_url, args.model, timeout=args.timeout
             )
-        report = run(spec, runner, choose, prior, runner_id)
+        if planning:
+            from .parallelism import search
+
+            report = search(spec, runner)
+            if runner:
+                report["runner_id"] = runner_id
+        else:
+            if "parallelism" in spec:
+                parser.error("use rsi-infra plan for a topology spec")
+            report = run(spec, runner, choose, prior, runner_id)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, ensure_ascii=False, allow_nan=False)
@@ -81,6 +94,18 @@ def main():
     ) as err:
         print(f"Experiment stopped: {err}", file=sys.stderr)
         return 1
+    if planning:
+        from .parallelism import name
+
+        for item in report["estimates"]:
+            status = ", ".join(item["rejected_by"]) or "eligible"
+            print(f"{name(item['topology']):20} {item['total_gib_per_gpu']:7.2f} GiB  "
+                  f"{item['attention_bus_ms']:7.2f} ms attention bus estimate  {status}")
+        print("Decision:", report["decision"], report.get("reason", ""))
+        if runner:
+            print("Selected:", name(report["selected"]["topology"]))
+        print("Evidence:", args.out)
+        return 0
     print(f"[{report['mode']}] {report['decision']} ({report['reason']})")
     print("Search · good requests/s · worst P99 TTFT · gate")
     for trial in [report["baseline"]] + report["trials"]:
