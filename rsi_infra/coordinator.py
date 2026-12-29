@@ -99,6 +99,67 @@ def verdict(candidate, base, gain):
     return "pass"
 
 
+def measure_group(spec, config, seeds, runner, phase="search"):
+    rows = []
+    for seed in seeds:
+        task = {
+            "workload_id": spec["workload_id"],
+            "engine": spec["engine"],
+            "tp": spec["tp"],
+            "replicas": spec["replay"]["replicas"],
+            "requests": spec["replay"]["requests"],
+            "config": config,
+            "argv": flags(spec["engine"], config),
+            "seed": seed,
+            "phase": phase,
+            "slo": spec["slo"],
+        }
+        if "topology" in config:
+            layout = config["topology"]
+            task.update(layout)
+            task["argv"].extend(["--tensor-parallel-size", str(layout["tp"]),
+                                 "--data-parallel-size", str(layout["dp"])])
+            if layout["ep"] > 1:
+                task["argv"].append("--enable-expert-parallel")
+        row = runner(task) if runner else replay(
+            spec["replay"], config, spec["slo"], seed
+        )
+        check(row, task["requests"])
+        rows.append(dict(row, seed=seed))
+    return {"config": config, "metrics": summarize(rows, spec["slo"]), "samples": rows}
+
+
+def verify(report, base, winner, spec, runner):
+    """Keep the same winner fixed. Test both orders for every live seed."""
+    search = spec["search"]
+    a, b = "baseline", "challenger"
+    configs = {a: base, b: winner["config"]}
+    orders = [(a, b), (b, a)] if runner else [(a, b)]
+    groups = [{key: [] for key in configs} for _ in orders]
+    for seed in search["holdout_seeds"]:
+        for order, group in zip(orders, groups):
+            for key in order:
+                result = measure_group(spec, configs[key], [seed], runner, "holdout")
+                group[key].extend(result["samples"])
+    reasons = []
+    for group in groups:
+        for key, rows in group.items():
+            group[key] = {
+                "config": configs[key], "samples": rows,
+                "metrics": summarize(rows, spec["slo"]),
+            }
+        if not group[a]["metrics"]["valid"]:
+            raise ValueError("invalid holdout baseline")
+        reasons.append(verdict(group[b]["metrics"], group[a]["metrics"], search["min_gain"]))
+    holdout = dict(groups[0], name=winner["name"])
+    if runner:
+        holdout.update(protocol="ABBA", reverse=groups[1], verdicts=reasons)
+    report["holdout"] = holdout
+    report["reason"] = reasons[0] if len(set(reasons)) == 1 else "order_disagreement"
+    if report["reason"] == "pass":
+        report.update(decision="recommend", selected=winner["config"])
+
+
 def run(spec, runner=None, choose=None, previous=None, runner_id=""):
     validate(spec)
     mode = "external" if runner else "simulation"
@@ -137,27 +198,11 @@ def run(spec, runner=None, choose=None, previous=None, runner_id=""):
             raise ValueError("invalid prior")
     search = spec["search"]
     base = spec["baseline"]
-    train, test = search["train_seeds"], search["holdout_seeds"]
+    train = search["train_seeds"]
     slo = spec["slo"]
 
     def measure(config, seeds):
-        rows = []
-        for seed in seeds:
-            task = {
-                "workload_id": spec["workload_id"],
-                "engine": spec["engine"],
-                "tp": spec["tp"],
-                "replicas": spec["replay"]["replicas"],
-                "requests": spec["replay"]["requests"],
-                "config": config,
-                "argv": flags(spec["engine"], config),
-                "seed": seed,
-                "slo": slo,
-            }
-            row = runner(task) if runner else replay(spec["replay"], config, slo, seed)
-            check(row, task["requests"])
-            rows.append(dict(row, seed=seed))
-        return {"config": config, "metrics": summarize(rows, slo), "samples": rows}
+        return measure_group(spec, config, seeds, runner)
 
     baseline = measure(base, train)
     if not baseline["metrics"]["valid"]:
@@ -210,15 +255,5 @@ def run(spec, runner=None, choose=None, previous=None, runner_id=""):
         "reason": "no_passing_candidate",
     }
     if winner:
-        control = measure(base, test)
-        if not control["metrics"]["valid"]:
-            raise ValueError("invalid holdout baseline")
-        final = measure(winner["config"], test)
-        reason = verdict(final["metrics"], control["metrics"], search["min_gain"])
-        report.update(
-            holdout={"baseline": control, "challenger": final, "name": winner["name"]},
-            reason=reason,
-        )
-        if reason == "pass":
-            report.update(decision="recommend", selected=winner["config"])
+        verify(report, base, winner, spec, runner)
     return report

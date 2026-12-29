@@ -1,0 +1,20 @@
+{
+  "workload_id": "illustrative-moe-8gpu-v1",
+  "engine": "vllm", "tp": 8,
+  "parallelism": {
+    "baseline": "1xTP8-DP1-EP8",
+    "gpus": 8, "device_gib": 96, "reserve_gib": 12,
+    "dense_gib": 20, "expert_gib": 152, "replicated_gib": 2,
+    "heads": 24, "kv_heads": 2, "other_heads": [16, 48],
+    "head_dim": 256, "hidden": 2560, "layers": 48, "kv_layers": 12,
+    "experts": 512, "expert_width": 640,
+    "context": 65536, "concurrency": 32,
+    "step_tokens": 8192, "kv_bytes": 2, "activation_bytes": 2, "bus_gbps": 400
+  },
+  "baseline": {"cache_weight": 0.0, "chunk_tokens": 8192, "memory_fraction": 0.9, "attention": "flashinfer"},
+  "space": {"cache_weight": [], "chunk_tokens": [], "memory_fraction": [], "attention": []},
+  "replay": {"replicas": 1, "requests": 64},
+  "slo": {"ttft_ms": 1000, "tpot_ms": 80},
+  "search": {"budget": 12, "max_width": 1, "min_gain": 0.02,
+             "train_seeds": [11, 42], "holdout_seeds": [19, 23]}
+}

@@ -58,6 +58,14 @@ def stream(url, model, item, scheduled, timeout):
     cached = usage["prompt_tokens_details"]["cached_tokens"]
     if type(cached) is not int or not 0 <= cached <= len(item["tokens"]):
         raise ValueError("invalid cached token count")
+    # A text delta can contain several speculative tokens, or just part
+    # of a decoded character. Never score an unobservable interval as zero.
+    count = usage["completion_tokens"]
+    if type(count) is not int or len(text) != count or last <= first:
+        raise ValueError(
+            f"unmeasurable TPOT: {len(text)} text chunks for {count} tokens; "
+            "use a runner with server-side token timing"
+        )
     return {
         "ttft": (first - scheduled) * 1000,
         "tpot": (last - first) * 1000 / (usage["completion_tokens"] - 1),
@@ -72,13 +80,21 @@ def benchmark(task, manifest):
     pools = [p for p in manifest["pools"] if p["config"] == knobs]
     if len(pools) != 1:
         raise ValueError(f"expected one matching test pool for {knobs}")
-    for key in ("engine", "tp", "workload_id"):
+    keys = ["engine", "workload_id"]
+    if "topology" not in cfg:
+        keys.append("tp")
+    for key in keys:
         if manifest[key] != task[key]:
             raise ValueError(f"mismatched {key}")
     urls = pools[0]["urls"]
     if len(set(urls)) != len(urls) or len(urls) != task["replicas"]:
         raise ValueError("expected distinct endpoints, one per replica")
     rows = list(manifest["prompts"])
+    if "holdout_prompts" in manifest and task.get("phase") == "holdout":
+        seen = {tuple(item["tokens"]) for item in rows}
+        rows = list(manifest["holdout_prompts"])
+        if any(tuple(item["tokens"]) in seen for item in rows):
+            raise ValueError("holdout prompt overlaps search corpus")
     if len(rows) != task["requests"]:
         raise ValueError("workload length mismatch")
     random.Random(task["seed"]).shuffle(rows)
