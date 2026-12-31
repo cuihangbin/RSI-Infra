@@ -120,6 +120,8 @@ flowchart LR
 
 ## 参与开发
 
+CPU 测试自动运行。在未关闭的 PR 下单独评论 `/ci run`、`/ci retry` 或 `/ci cancel`，可按权限重跑、重试失败项或取消当前提交的测试。`/benchmark run`、`/profile run` 和 `/rsi run` 仅创建申请，每次使用 GPU 前都需要仓库所有者单独确认。详见[命令权限及私有执行环境](docs/pr-commands.md)。
+
 ```bash
 python3 -m unittest discover -s tests -v
 ```

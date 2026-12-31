@@ -120,6 +120,8 @@ See [the runner guide](docs/runners.md) for a two-endpoint streaming example, th
 
 ## Develop
 
+CPU CI runs automatically. On an open PR, use `/ci run`, `/ci retry` or `/ci cancel` to manage the latest PR run. Each `/benchmark run`, `/profile run` or `/rsi run` request requires separate owner approval before any GPU work. See [PR commands and private worker setup](docs/pr-commands.md).
+
 ```bash
 python3 -m unittest discover -s tests -v
 ```
