@@ -9,10 +9,15 @@ permissions: {}
 
 jobs:
   command:
+    # Prefilter only. The script checks the entire trimmed command before any API call.
     if: >-
       github.event.issue.pull_request &&
       github.event.issue.state == 'open' &&
-      contains(fromJSON('["/ci run","/ci retry","/ci cancel","/benchmark run","/profile run","/rsi run"]'), github.event.comment.body)
+      github.event.comment.user.type == 'User' &&
+      (contains(github.event.comment.body, '/ci ') ||
+       contains(github.event.comment.body, '/benchmark ') ||
+       contains(github.event.comment.body, '/profile ') ||
+       contains(github.event.comment.body, '/rsi '))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -30,7 +35,7 @@ jobs:
         with:
           script: |
             const { issue, comment } = context.payload;
-            const cmd = comment.body;
+            const cmd = comment.body.trim();
             const gpu = ['/benchmark run', '/profile run', '/rsi run'].includes(cmd);
             if (comment.user.type !== 'User' || (!gpu &&
                 !['/ci run', '/ci retry', '/ci cancel'].includes(cmd))) return;
@@ -122,7 +127,7 @@ jobs:
     timeout-minutes: 12
     permissions:
       actions: read
-      issues: write
+      pull-requests: write
     steps:
       # Only this job can post comments. No checkout, artifacts or PR scripts.
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8

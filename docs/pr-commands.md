@@ -1,6 +1,6 @@
 # Pull request commands
 
-Post one exact command as a **new comment** on an open PR. Edits and inline reviews do not trigger commands. The workflow must be on the default branch. For CPU commands, the bot posts a receipt and updates the same comment with the attempt result, Python job outcomes and elapsed time. If the run is still pending after ten minutes, follow the attempt link in the comment. For private GPU requests, check **Actions → PR commands → Summary**.
+Post one exact command as a **new comment** on an open PR. Leading and trailing whitespace, including blank lines, is ignored. Extra text and multiple commands in one comment are rejected. Edits and inline reviews do not trigger commands. The workflow must be on the default branch. For CPU commands, the bot posts a receipt and updates the same comment with the attempt result, Python job outcomes and elapsed time. If the run is still pending after ten minutes, follow the attempt link in the comment. For private GPU requests, check **Actions → PR commands → Summary**.
 
 | Comment | Who can request | Effect |
 |---|---|---|
