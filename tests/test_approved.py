@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Approval(unittest.TestCase):
-    def launch(self, answer, stale=False, tty=True):
+    def launch(self, answer, stale=False, tty=True, body="/benchmark run"):
         pr = dict(state="open", base={"sha": JOB["base"]}, user={"id": 1},
                   head={"repo": {"id": 4}, "sha": JOB["head"]}, issue_url="url")
-        comment = dict(issue_url="url", body="/benchmark run", user={"id": 1, "type": "User"},
+        comment = dict(issue_url="url", body=body, user={"id": 1, "type": "User"},
                        created_at="now", updated_at="now")
         calls = [{"login": "cuihangbin"}, comment, pr] * 2
         if stale:
@@ -40,6 +40,15 @@ class Approval(unittest.TestCase):
         ssh.assert_called_once()
         self.assertEqual(json.loads(ssh.call_args.kwargs["input"]), JOB)
         self.assertEqual(ssh.call_args.args[0][-1], approve_gpu.REMOTE)
+
+    @patch("subprocess.run")
+    def test_only_surrounding_whitespace_is_ignored(self, ssh):
+        answer = "approve benchmark 97 bbbbbbbbbbbb"
+        with self.assertRaises(SystemExit):
+            self.launch(answer, body="/benchmark run\r\n/rsi run")
+        ssh.assert_not_called()
+        self.launch(answer, body="  /benchmark run\r\n")
+        ssh.assert_called_once()
 
     def test_reject_paths_and_unknown_fields(self):
         for bad in [dict(pr=-1), dict(comment=True), dict(head="../"), dict(action="shell"),

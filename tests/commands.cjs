@@ -28,7 +28,7 @@ async function check(body, options, expected = []) {
       })},
       actions: {
         listWorkflowRuns: async args => {
-          assert.ok(body.startsWith('/ci '));
+          assert.ok(body.trim().startsWith('/ci '));
           assert.equal(args.workflow_id, 'ci.yml');
           assert.equal(args.head_sha, pr.head.sha);
           assert.equal(args.event, 'pull_request');
@@ -90,8 +90,30 @@ async function receipt({info, context}, conclusion, overrides = {}) {
   return posted;
 }
 
+async function testWhitespace() {
+  // The job guard runs before github-script. A strict raw-body check here
+  // would skip the entire job even when the handler trims its input.
+  const prefixes = [...source.matchAll(/contains\(github\.event\.comment\.body, '([^']+)'\)/g)]
+    .map(match => match[1]);
+  for (const cmd of ['/ci run', '/ci retry', '/ci cancel', '/benchmark run', '/profile run', '/rsi run']) {
+    const body = ' \t' + cmd + '\r\n';
+    assert.ok(prefixes.some(prefix => body.includes(prefix)), cmd);
+    await check(cmd + '\r\nextra', {});
+    await check('please ' + cmd, {});
+  }
+  await check('  /ci retry\n', {run: {conclusion: 'failure'}}, ['retry 9']);
+  await check('\t/ci cancel\r\n', {run: {status: 'queued'}}, ['cancel 9']);
+  await check('/ci run\r\n/ci cancel', {});
+  await check('/ci run\r\n', {permission: 'read'});
+  for (const action of ['benchmark', 'profile', 'rsi']) {
+    await check('/' + action + ' run\r\n', {}, [
+      'python3 -I scripts/approve_gpu.py 2 97 ' + 'a'.repeat(40) + ' ' + 'b'.repeat(40) + ' ' + action,
+    ]);
+  }
+}
+
 async function testFeedback() {
-  const rerun = await check('/ci run', {}, ['run 9']);
+  const rerun = await check('/ci run\r\n', {}, ['run 9']);
   const posts = await receipt(rerun, 'success');
   assert.equal(posts.length, 2);
   assert.ok(posts[0].includes('🚀 CI triggered by @test'));
@@ -115,6 +137,7 @@ async function testFeedback() {
 }
 
 (async () => {
+  await testWhitespace();
   await testFeedback();
   const author = {user: {id: 1}, permission: 'read'};
   for (const opts of [{}, {...author, pr: {labels: [{name: 'ready'}]}},

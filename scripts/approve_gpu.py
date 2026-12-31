@@ -25,7 +25,7 @@ def verify(job):
     if (pr["state"] != "open" or not pr["head"]["repo"]
             or pr["base"]["sha"] != job["base"] or pr["head"]["sha"] != job["head"]
             or comment["issue_url"] != pr["issue_url"]
-            or comment["body"] != f"/{job['action']} run"
+            or comment["body"].strip() != f"/{job['action']} run"
             or comment["user"]["type"] != "User"
             or comment["created_at"] != comment["updated_at"]):
         raise SystemExit("Stale or invalid request. Request again on the open PR.")
