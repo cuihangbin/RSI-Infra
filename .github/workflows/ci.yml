@@ -1,6 +1,7 @@
 name: CI
 # Fork workflow runs can have an empty pull_requests array in the Actions API.
-run-name: ${{ github.event_name == 'pull_request' && format('CI for PR #{0}', github.event.number) || github.sha }}
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('CI for PR #{0}', github.event.number) || github.sha }}
 on: [push, pull_request]
 permissions:
   contents: read
