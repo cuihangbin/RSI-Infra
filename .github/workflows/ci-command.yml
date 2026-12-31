@@ -127,7 +127,7 @@ jobs:
     timeout-minutes: 12
     permissions:
       actions: read
-      issues: write
+      pull-requests: write
     steps:
       # Only this job can post comments. No checkout, artifacts or PR scripts.
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8

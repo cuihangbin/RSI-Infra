@@ -2,7 +2,10 @@
 const assert = require('node:assert/strict');
 const source = require('node:fs').readFileSync('.github/workflows/ci-command.yml', 'utf8');
 const [, dispatch, report] = source.split('script: |\n');
-const script = dispatch.split('\n  report:')[0];
+const [script, reportingJob] = dispatch.split('\n  report:');
+assert.match(reportingJob, /pull-requests: write/);
+assert.match(reportingJob, /actions: read/);
+assert.doesNotMatch(reportingJob, /actions: write|actions\/checkout/);
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
 const command = new AsyncFunction('github', 'context', 'core', script);
 
