@@ -15,6 +15,8 @@ jobs:
       contains(fromJSON('["/ci run","/ci retry","/ci cancel","/benchmark run","/profile run","/rsi run"]'), github.event.comment.body)
     runs-on: ubuntu-24.04
     timeout-minutes: 3
+    outputs:
+      feedback: ${{ steps.route.outputs.feedback }}
     concurrency:
       group: ci-command-pr-${{ github.event.issue.number }}
       cancel-in-progress: false
@@ -23,7 +25,8 @@ jobs:
       pull-requests: read
     steps:
       # Never check out or execute PR code in this privileged workflow.
-      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+      - id: route
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
             const { issue, comment } = context.payload;
@@ -77,25 +80,116 @@ jobs:
               (r.pull_requests?.some(p => p.number === number) ||
                 (!r.pull_requests?.length && r.display_title === 'CI for PR #' + number))
             );
-            if (!run) return core.notice('No existing CI run for this PR head. Check the Checks tab.');
+            function feedback(message, follow = false) {
+              const attempt = run && run.run_attempt + Number(follow && cmd !== '/ci cancel');
+              core.setOutput('feedback', JSON.stringify({
+                message, follow, id: run?.id, attempt, sha: pr.head.sha
+              }));
+              core.notice(message);
+            }
+            if (!run) return feedback('No existing CI run for this PR head. Check the Checks tab.');
             const target = {...repo, run_id: run.id};
-            if (cmd === '/ci cancel') {
-              if (!['queued', 'in_progress', 'pending'].includes(run.status)) {
-                return core.notice('No active run to cancel.');
+            try {
+              if (cmd === '/ci cancel') {
+                if (!['queued', 'in_progress', 'pending'].includes(run.status)) {
+                  return feedback('No active run to cancel.');
+                }
+                await github.rest.actions.cancelWorkflowRun(target);
+                return feedback('Cancellation requested', true);
               }
-              await github.rest.actions.cancelWorkflowRun(target);
-              return core.notice('Requested cancellation of ' + run.html_url);
-            }
-            if (run.status !== 'completed' ||
-                !['success', 'failure', 'timed_out', 'cancelled'].includes(run.conclusion)) {
-              return core.notice('CI is active or requires manual attention. ' + run.html_url);
-            }
-            if (cmd === '/ci retry') {
-              if (!['failure', 'timed_out'].includes(run.conclusion)) {
-                return core.notice('No failed jobs to retry.');
+              if (run.status !== 'completed' ||
+                  !['success', 'failure', 'timed_out', 'cancelled'].includes(run.conclusion)) {
+                return feedback('CI is active or requires manual attention.');
               }
-              await github.rest.actions.reRunWorkflowFailedJobs(target);
-              return core.notice('Requested failed jobs at ' + run.html_url);
+              if (cmd === '/ci retry') {
+                if (!['failure', 'timed_out'].includes(run.conclusion)) {
+                  return feedback('No failed jobs to retry.');
+                }
+                await github.rest.actions.reRunWorkflowFailedJobs(target);
+                return feedback('Retry triggered', true);
+              }
+              await github.rest.actions.reRunWorkflow(target);
+              feedback('CI triggered', true);
+            } catch (error) {
+              feedback('GitHub could not process the command. Check the PR commands log.');
+              throw error;
             }
-            await github.rest.actions.reRunWorkflow(target);
-            core.notice('Requested full CI rerun for ' + pr.head.sha + ' at ' + run.html_url);
+
+  report:
+    needs: command
+    if: ${{ !cancelled() && needs.command.outputs.feedback != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      # Only this job can post comments. No checkout, artifacts or PR scripts.
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          FEEDBACK: ${{ needs.command.outputs.feedback }}
+        with:
+          script: |
+            const { issue, comment } = context.payload;
+            const repo = context.repo;
+            const { message, follow, id, attempt, sha } = JSON.parse(process.env.FEEDBACK);
+            const url = context.serverUrl + '/' + repo.owner + '/' + repo.repo +
+              '/actions/runs/' + id + '/attempts/' + attempt;
+            const link = id ? '[View CI Results](' + url + ')' : '';
+            const by = '@' + comment.user.login;
+            const title = follow ? '🚀 ' + message + ' by ' + by : 'ℹ️ ' + by + ' ' + message;
+            const footer = 'Commit \`' + sha.slice(0, 8) + '\`' +
+              (id ? ' · Attempt ' + attempt + ' · ' + link : '');
+            const body = lines => [title, ...lines, '', footer].join('  \n');
+            const { data: receipt } = await github.rest.issues.createComment({
+              ...repo, issue_number: issue.number, body: body([])
+            });
+            if (!follow) return;
+            const update = lines => github.rest.issues.updateComment({
+              ...repo, comment_id: receipt.id, body: body(lines)
+            });
+
+            const states = {
+              success: '✅ passed', failure: '❌ failed', timed_out: '⌛ timed out',
+              cancelled: '⛔ cancelled', skipped: '⏭️ skipped', neutral: '➖ neutral'
+            };
+            const status = (label, result) => {
+              const [icon, ...words] = (states[result] || '⚠️ unknown').split(' ');
+              return [icon, label, ...words].join(' ');
+            };
+            const path = '/repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}';
+            const params = {...repo, run_id: id, attempt_number: attempt};
+            const deadline = Date.now() + 10 * 60 * 1000;
+            try {
+              // The next attempt can be briefly unavailable after a rerun request.
+              while (Date.now() < deadline) {
+                let run;
+                try {
+                  ({data: run} = await github.request('GET ' + path, params));
+                } catch (error) {
+                  if (error.status !== 404 && !(error.status >= 500)) throw error;
+                }
+                if (run && run.status === 'completed') {
+                  if (run.run_attempt !== attempt || run.head_sha !== sha) {
+                    throw new Error('Unexpected CI revision or attempt');
+                  }
+                  const { data } = await github.request('GET ' + path + '/jobs',
+                    {...params, per_page: 100});
+                  const lines = [status('CI', run.conclusion)];
+                  data.jobs.sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true}));
+                  for (const job of data.jobs) {
+                    // Do not render arbitrary job names from a contributor workflow.
+                    const version = /^test \((\d+\.\d+)\)$/.exec(job.name);
+                    if (version) lines.push(status('Python ' + version[1], job.conclusion));
+                  }
+                  const ms = Date.parse(run.updated_at) - Date.parse(run.run_started_at);
+                  if (ms >= 0) lines.push('⏱ Duration: ' + Math.round(ms / 1000) + 's');
+                  return await update(lines);
+                }
+                await new Promise(resolve => setTimeout(resolve, 10000));
+              }
+              await update(['⌛ Still pending after 10 minutes. Follow the run below.']);
+            } catch (error) {
+              await update(['⚠️ Could not fetch final status. Check the run below.']);
+              throw error;
+            }
