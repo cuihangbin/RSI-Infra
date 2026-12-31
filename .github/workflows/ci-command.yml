@@ -1,0 +1,101 @@
+name: PR commands
+run-name: Command request for PR ${{ github.event.issue.number }}
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  command:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      contains(fromJSON('["/ci run","/ci retry","/ci cancel","/benchmark run","/profile run","/rsi run"]'), github.event.comment.body)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: ci-command-pr-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      # Never check out or execute PR code in this privileged workflow.
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const { issue, comment } = context.payload;
+            const cmd = comment.body;
+            const gpu = ['/benchmark run', '/profile run', '/rsi run'].includes(cmd);
+            if (comment.user.type !== 'User' || (!gpu &&
+                !['/ci run', '/ci retry', '/ci cancel'].includes(cmd))) return;
+            const repo = context.repo;
+            const number = issue.number;
+            const { data: pr } = await github.rest.pulls.get({...repo, pull_number: number});
+            if (pr.state !== 'open' || !pr.head.repo) return;
+
+            const { data: role } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...repo, username: comment.user.login
+            });
+            const writer = ['admin', 'write'].includes(role.permission);
+            if (gpu) {
+              if (!writer && pr.user.id !== comment.user.id) return core.notice('Author or writer only.');
+              const action = cmd.slice(1, -4);
+              const args = [number, comment.id, pr.base.sha, pr.head.sha, action];
+              await core.summary.addHeading('Pending owner approval: ' + action)
+                .addRaw('No GPU work has started. Review both revisions. Only use a trusted checkout.')
+                .addCodeBlock('python3 -I scripts/approve_gpu.py ' + args.join(' '), 'bash')
+                .write();
+              return;
+            }
+            if (!writer) {
+              if (cmd === '/ci cancel') return core.notice('Write access required to cancel.');
+              if (pr.user.id !== comment.user.id) return core.notice('Write access required.');
+              if (!pr.labels.some(label => label.name === 'ready')) {
+                const result = await github.graphql(`
+                  query($owner: String!, $repo: String!, $number: Int!) {
+                    repository(owner: $owner, name: $repo) {
+                      pullRequest(number: $number) { reviewDecision }
+                    }
+                  }`, {...repo, number});
+                if (result.repository.pullRequest.reviewDecision !== 'APPROVED') {
+                  return core.notice('The author needs a ready label or an APPROVED review decision.');
+                }
+              }
+            }
+
+            // GitHub reuses the original PR run's SHA, workflow and privileges.
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...repo, workflow_id: 'ci.yml', event: 'pull_request',
+              head_sha: pr.head.sha, per_page: 100
+            });
+            const run = data.workflow_runs.find(r =>
+              r.event === 'pull_request' && r.head_sha === pr.head.sha &&
+              r.head_repository?.id === pr.head.repo.id && r.head_branch === pr.head.ref &&
+              (r.pull_requests?.some(p => p.number === number) ||
+                (!r.pull_requests?.length && r.display_title === 'CI for PR #' + number))
+            );
+            if (!run) return core.notice('No existing CI run for this PR head. Check the Checks tab.');
+            const target = {...repo, run_id: run.id};
+            if (cmd === '/ci cancel') {
+              if (!['queued', 'in_progress', 'pending'].includes(run.status)) {
+                return core.notice('No active run to cancel.');
+              }
+              await github.rest.actions.cancelWorkflowRun(target);
+              return core.notice('Requested cancellation of ' + run.html_url);
+            }
+            if (run.status !== 'completed' ||
+                !['success', 'failure', 'timed_out', 'cancelled'].includes(run.conclusion)) {
+              return core.notice('CI is active or requires manual attention. ' + run.html_url);
+            }
+            if (cmd === '/ci retry') {
+              if (!['failure', 'timed_out'].includes(run.conclusion)) {
+                return core.notice('No failed jobs to retry.');
+              }
+              await github.rest.actions.reRunWorkflowFailedJobs(target);
+              return core.notice('Requested failed jobs at ' + run.html_url);
+            }
+            await github.rest.actions.reRunWorkflow(target);
+            core.notice('Requested full CI rerun for ' + pr.head.sha + ' at ' + run.html_url);
