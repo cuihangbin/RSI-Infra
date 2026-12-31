@@ -59,9 +59,14 @@ async function check(body, options, expected = []) {
       {run: {status: 'queued'}}, {run: {conclusion: 'action_required'}}]) {
     await check('/ci run', opts);
   }
+  // A fork run may have no associated PRs. Require the exact title and branch.
+  await check('/ci run', {run: {pull_requests: [], display_title: 'CI for PR #20'}});
+  await check('/ci run', {run: {head_branch: 'other'}});
   await check('/ci run\nextra', {});
   await check('/ci retry', {});
   await check('/ci retry', {run: {conclusion: 'failure'}}, ['retry 9']);
+  await check('/ci retry', {run: {conclusion: 'timed_out'}}, ['retry 9']);
+  await check('/ci retry', {run: {conclusion: 'cancelled'}});
   await check('/ci cancel', {});
   await check('/ci cancel', {...author, review: 'APPROVED', run: {status: 'queued'}});
   await check('/ci cancel', {run: {status: 'in_progress'}}, ['cancel 9']);
@@ -70,6 +75,8 @@ async function check(body, options, expected = []) {
       'python3 -I scripts/approve_gpu.py 2 97 ' + 'a'.repeat(40) + ' ' + 'b'.repeat(40) + ' ' + action,
     ]);
     await check('/' + action + ' run', {permission: 'read'});
+    await check('/' + action + ' run', {user: {type: 'Bot'}});
+    await check('/' + action + ' run', {pr: {state: 'closed'}});
     await check('/' + action + ' run --foo', {});
   }
   console.log('PR command tests passed');
